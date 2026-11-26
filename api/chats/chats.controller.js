@@ -1,7 +1,6 @@
 const { exito, fallo } = require("../../utils/res")
 const service = require("./chats.service")
 const { obtenerIO, salaUsuario, salaConversacion } = require("../../sockets/sockets")
-const { emitirNotificacion } = require("../notificaciones/notificaciones.eventos")
 const { idConversacionSchema, iniciarConversacionSchema, enviarMensajeSchema, conversacionesQuerySchema, contactosQuerySchema, buscarQuerySchema } = require("./chats.schema")
 
 function emitir(sala, evento, datos) {
@@ -13,15 +12,11 @@ function emitir(sala, evento, datos) {
 }
 
 function avisarMensaje(req, resultado) {
-  const { mensaje, destinatario, aviso } = resultado
+  const { mensaje, destinatario } = resultado
   emitir(salaConversacion(req.usuario.idInmobi, mensaje.idConversacion), "chat:mensaje", mensaje)
   if (destinatario) {
     emitir(salaUsuario(destinatario.idUsuario), "chat:actualizada", { idConversacion: mensaje.idConversacion, mensaje })
   }
-  if (aviso) emitirNotificacion({
-    ...aviso,
-    notificacion: { ...aviso.notificacion, idConversacion: mensaje.idConversacion },
-  })
 }
 
 async function listar(req, res, next) {

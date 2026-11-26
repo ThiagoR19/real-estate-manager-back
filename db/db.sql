@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS `conceptosPago` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_ConceptosPago_tenant_id` (`id`, `tenantClave`),
     UNIQUE KEY `uq_ConceptosPago_1` (`tenantClave`, `nombre`),
+    KEY `fk_ConceptosPago_inmobiliaria` (`idInmobiliaria`),
     CONSTRAINT `fk_ConceptosPago_inmobiliaria` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -124,19 +125,19 @@ CREATE TABLE IF NOT EXISTS `ciudades` (
     UNIQUE KEY `uq_Ciudades_nombre` (`nombre`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `ciudades` (`nombre`) VALUES
-    ('Avellaneda'),
-    ('Bahía Blanca'),
-    ('La Plata'),
-    ('Lanús'),
-    ('Lomas de Zamora'),
-    ('Mar del Plata'),
-    ('Morón'),
-    ('Pilar'),
-    ('Quilmes'),
-    ('San Isidro'),
-    ('Tandil'),
-    ('Tigre');
+INSERT INTO `ciudades` (`id`, `nombre`) VALUES
+    (1, 'Avellaneda'),
+    (2, 'Bahía Blanca'),
+    (3, 'La Plata'),
+    (4, 'Lanús'),
+    (5, 'Lomas de Zamora'),
+    (6, 'Mar del Plata'),
+    (7, 'Morón'),
+    (8, 'Pilar'),
+    (9, 'Quilmes'),
+    (10, 'San Isidro'),
+    (11, 'Tandil'),
+    (12, 'Tigre');
 
 CREATE TABLE IF NOT EXISTS `areas` (
     `id` INT NOT NULL AUTO_INCREMENT,
@@ -145,6 +146,7 @@ CREATE TABLE IF NOT EXISTS `areas` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Areas_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_Areas_tenant_ciudad` (`idInmobiliaria`, `idCiudad`),
+    KEY `fk_Areas_ciudad` (`idCiudad`),
     CONSTRAINT `fk_001` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_Areas_ciudad` FOREIGN KEY (`idCiudad`) REFERENCES `ciudades` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -184,11 +186,12 @@ CREATE TABLE IF NOT EXISTS `usuarios` (
     `ultimoAcceso` DATETIME NULL,
     `fechaCreacion` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uq_Usuarios_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_Usuarios_1` (`idPersona`),
+    UNIQUE KEY `uq_Usuarios_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_Usuarios_2` (`tenantClave`, `usuario`),
     UNIQUE KEY `uq_Usuarios_3` (`tenantClave`, `googleSub`),
     KEY `idx_Usuarios_1` (`idRol`),
+    KEY `fk_005` (`idPersona`, `tenantClave`),
     CONSTRAINT `fk_003` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_004` FOREIGN KEY (`idPersona`) REFERENCES `personas` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_005` FOREIGN KEY (`idPersona`, `tenantClave`) REFERENCES `personas` (`id`, `tenantClave`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -219,6 +222,7 @@ CREATE TABLE IF NOT EXISTS `sesionesRevocadas` (
     `fechaRevocacion` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`tokenHash`),
     KEY `idx_SesionesRevocadas_1` (`fechaExpiracion`),
+    KEY `fk_SesionesRevocadas_usuario` (`idUsuario`),
     CONSTRAINT `fk_SesionesRevocadas_usuario` FOREIGN KEY (`idUsuario`) REFERENCES `usuarios` (`id`) ON UPDATE RESTRICT ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -230,6 +234,8 @@ CREATE TABLE IF NOT EXISTS `agentes` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Agentes_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_Agentes_1` (`idPersona`),
+    KEY `fk_009` (`idInmobiliaria`, `idPersona`),
+    KEY `fk_010` (`idInmobiliaria`, `idArea`),
     CONSTRAINT `fk_008` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_009` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_010` FOREIGN KEY (`idInmobiliaria`, `idArea`) REFERENCES `areas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT
@@ -245,6 +251,7 @@ CREATE TABLE IF NOT EXISTS `propietarios` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Propietarios_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_Propietarios_1` (`idPersona`),
+    KEY `fk_012` (`idInmobiliaria`, `idPersona`),
     CONSTRAINT `fk_011` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_012` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -258,6 +265,8 @@ CREATE TABLE IF NOT EXISTS `inquilinos` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Inquilinos_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_Inquilinos_persona` (`idPersona`),
+    KEY `fk_Inquilinos_persona` (`idInmobiliaria`, `idPersona`),
+    KEY `fk_Inquilinos_propiedad` (`idInmobiliaria`, `idPropiedad`),
     CONSTRAINT `fk_Inquilinos_inmobiliaria` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_Inquilinos_persona` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -270,6 +279,7 @@ CREATE TABLE IF NOT EXISTS `profesionales` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Profesionales_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_Profesionales_1` (`idPersona`),
+    KEY `fk_016` (`idInmobiliaria`, `idPersona`),
     CONSTRAINT `fk_015` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_016` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -296,6 +306,9 @@ CREATE TABLE IF NOT EXISTS `propiedades` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Propiedades_tenant_id` (`idInmobiliaria`, `id`),
     KEY `idx_Propiedades_1` (`idInmobiliaria`, `publicada`),
+    KEY `fk_018` (`idEstadoComercial`),
+    KEY `fk_019` (`idTipo`),
+    KEY `fk_020` (`idInmobiliaria`, `idAgente`),
     CONSTRAINT `fk_017` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_018` FOREIGN KEY (`idEstadoComercial`) REFERENCES `estadosComerciales` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_019` FOREIGN KEY (`idTipo`) REFERENCES `tiposPropiedades` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -322,6 +335,8 @@ CREATE TABLE IF NOT EXISTS `clientes` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Clientes_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_Clientes_1` (`idPersona`),
+    KEY `fk_014` (`idInmobiliaria`, `idPersona`),
+    KEY `fk_clientes_propiedad_interes` (`idInmobiliaria`, `idPropiedadInteres`),
     CONSTRAINT `fk_013` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_014` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_clientes_propiedad_interes` FOREIGN KEY (`idInmobiliaria`, `idPropiedadInteres`) REFERENCES `propiedades` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT
@@ -337,6 +352,9 @@ CREATE TABLE IF NOT EXISTS `propiedadesPersonas` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_propiedades_personas_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_propiedades_personas_1` (`idPropiedad`, `idPersona`, `idTipoParticipacion`),
+    KEY `fk_022` (`idInmobiliaria`, `idPropiedad`),
+    KEY `fk_023` (`idInmobiliaria`, `idPersona`),
+    KEY `fk_024` (`idTipoParticipacion`),
     CONSTRAINT `fk_021` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_022` FOREIGN KEY (`idInmobiliaria`, `idPropiedad`) REFERENCES `propiedades` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_023` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -352,6 +370,7 @@ CREATE TABLE IF NOT EXISTS `propiedadesImagenes` (
     `orden` INT NOT NULL DEFAULT 0,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_propiedades_imagenes_tenant_id` (`idInmobiliaria`, `id`),
+    KEY `fk_026` (`idInmobiliaria`, `idPropiedad`),
     CONSTRAINT `fk_025` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_026` FOREIGN KEY (`idInmobiliaria`, `idPropiedad`) REFERENCES `propiedades` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -364,6 +383,8 @@ CREATE TABLE IF NOT EXISTS `propiedadesServicios` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_propiedades_servicios_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_propiedades_servicios_1` (`idPropiedad`, `idServicio`),
+    KEY `fk_028` (`idInmobiliaria`, `idPropiedad`),
+    KEY `fk_029` (`idServicio`),
     CONSTRAINT `fk_027` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_028` FOREIGN KEY (`idInmobiliaria`, `idPropiedad`) REFERENCES `propiedades` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_029` FOREIGN KEY (`idServicio`) REFERENCES `servicios` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
@@ -383,6 +404,10 @@ CREATE TABLE IF NOT EXISTS `visitas` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Visitas_tenant_id` (`idInmobiliaria`, `id`),
     KEY `idx_Visitas_1` (`idInmobiliaria`, `fecha`),
+    KEY `fk_031` (`idInmobiliaria`, `idPersona`),
+    KEY `fk_032` (`idInmobiliaria`, `idPropiedad`),
+    KEY `fk_033` (`idInmobiliaria`, `idAgente`),
+    KEY `fk_034` (`idEstado`),
     CONSTRAINT `fk_030` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_031` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_032` FOREIGN KEY (`idInmobiliaria`, `idPropiedad`) REFERENCES `propiedades` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -404,6 +429,11 @@ CREATE TABLE IF NOT EXISTS `reportes` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Reportes_tenant_id` (`idInmobiliaria`, `id`),
     KEY `idx_Reportes_1` (`idInmobiliaria`, `idEstado`),
+    KEY `fk_036` (`idInmobiliaria`, `idPropiedad`),
+    KEY `fk_037` (`idCategoria`),
+    KEY `fk_038` (`idEstado`),
+    KEY `fk_039` (`idInmobiliaria`, `idPersonaReporta`),
+    KEY `fk_040` (`idInmobiliaria`, `idProfesional`),
     CONSTRAINT `fk_035` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_036` FOREIGN KEY (`idInmobiliaria`, `idPropiedad`) REFERENCES `propiedades` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_037` FOREIGN KEY (`idCategoria`) REFERENCES `categorias` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -419,8 +449,9 @@ CREATE TABLE IF NOT EXISTS `reportesImagenes` (
     `nombre` VARCHAR(255) NOT NULL,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_reportes_imagenes_tenant_id` (`idInmobiliaria`, `id`),
+    KEY `fk_042` (`idInmobiliaria`, `idReporte`),
     CONSTRAINT `fk_041` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT `fk_042` FOREIGN KEY (`idInmobiliaria`, `idReporte`) REFERENCES `reportes` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+    CONSTRAINT `fk_042` FOREIGN KEY (`idInmobiliaria`, `idReporte`) REFERENCES `reportes` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `valoracionesProfesionales` (
@@ -435,6 +466,9 @@ CREATE TABLE IF NOT EXISTS `valoracionesProfesionales` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_ValoracionesProfesionales_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_ValoracionesProfesionales_1` (`idReporte`, `idPersonaAutora`),
+    KEY `fk_044` (`idInmobiliaria`, `idProfesional`),
+    KEY `fk_045` (`idInmobiliaria`, `idPersonaAutora`),
+    KEY `fk_046` (`idInmobiliaria`, `idReporte`),
     CONSTRAINT `fk_043` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_044` FOREIGN KEY (`idInmobiliaria`, `idProfesional`) REFERENCES `profesionales` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_045` FOREIGN KEY (`idInmobiliaria`, `idPersonaAutora`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -482,6 +516,9 @@ CREATE TABLE IF NOT EXISTS `contratos` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Contratos_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_Contratos_1` (`idInmobiliaria`, `idPropiedad`, `id`),
+    KEY `fk_048` (`idTipoContrato`),
+    KEY `fk_049` (`idEstadoContrato`),
+    KEY `fk_051` (`idInmobiliaria`, `idPropiedad`, `idContratoAnterior`),
     CONSTRAINT `fk_047` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_048` FOREIGN KEY (`idTipoContrato`) REFERENCES `tiposContratos` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_049` FOREIGN KEY (`idEstadoContrato`) REFERENCES `estadosContratos` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -505,6 +542,9 @@ CREATE TABLE IF NOT EXISTS `contratosPersonas` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_contratos_personas_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_contratos_personas_1` (`idContrato`, `idPersona`, `idTipoParticipacion`),
+    KEY `fk_053` (`idInmobiliaria`, `idContrato`),
+    KEY `fk_054` (`idInmobiliaria`, `idPersona`),
+    KEY `fk_055` (`idTipoParticipacion`),
     CONSTRAINT `fk_052` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_053` FOREIGN KEY (`idInmobiliaria`, `idContrato`) REFERENCES `contratos` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_054` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -538,6 +578,7 @@ CREATE TABLE IF NOT EXISTS `ajustesAlquiler` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_AjustesAlquiler_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_AjustesAlquiler_1` (`idContrato`, `fechaAplicacion`),
+    KEY `fk_058` (`idInmobiliaria`, `idContrato`),
     CONSTRAINT `fk_057` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_058` FOREIGN KEY (`idInmobiliaria`, `idContrato`) REFERENCES `contratos` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `ck_35_1` CHECK (`montoAnterior` >= 0),
@@ -552,6 +593,8 @@ CREATE TABLE IF NOT EXISTS `ajustesIndec` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_ajustes_indec_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_ajustes_indec_1` (`idAjuste`, `idIndec`),
+    KEY `fk_060` (`idInmobiliaria`, `idAjuste`),
+    KEY `fk_061` (`idInmobiliaria`, `idIndec`),
     CONSTRAINT `fk_059` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_060` FOREIGN KEY (`idInmobiliaria`, `idAjuste`) REFERENCES `ajustesAlquiler` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_061` FOREIGN KEY (`idInmobiliaria`, `idIndec`) REFERENCES `indec` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT
@@ -576,6 +619,8 @@ CREATE TABLE IF NOT EXISTS `pagos` (
     UNIQUE KEY `uq_Pagos_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_Pagos_contrato_periodo` (`idInmobiliaria`, `idContrato`, `periodo`),
     KEY `idx_Pagos_1` (`idInmobiliaria`, `fechaVencimiento`),
+    KEY `fk_064` (`idInmobiliaria`, `idPersona`),
+    KEY `fk_065` (`idEstado`),
     CONSTRAINT `fk_062` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_063` FOREIGN KEY (`idInmobiliaria`, `idContrato`) REFERENCES `contratos` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_064` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -595,6 +640,7 @@ CREATE TABLE IF NOT EXISTS `pagosConceptos` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_pagos_conceptos_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_pagos_conceptos_1` (`idConcepto`, `idPago`),
+    KEY `fk_067` (`idInmobiliaria`, `idPago`),
     KEY `idx_PagosConceptos_concepto_tenant` (`idConcepto`, `conceptoTenantClave`),
     CONSTRAINT `fk_066` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_067` FOREIGN KEY (`idInmobiliaria`, `idPago`) REFERENCES `pagos` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -618,8 +664,11 @@ CREATE TABLE IF NOT EXISTS `comprobantes` (
     `fechaRevision` DATETIME NULL,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Comprobantes_tenant_id` (`idInmobiliaria`, `id`),
-    KEY `idx_Comprobantes_1` (`idPago`, `fechaCarga`),
     UNIQUE KEY `uq_Comprobantes_aprobado` (`idPagoAprobado`),
+    KEY `idx_Comprobantes_1` (`idPago`, `fechaCarga`),
+    KEY `fk_070` (`idInmobiliaria`, `idPago`),
+    KEY `fk_071` (`idInmobiliaria`, `idPersonaCarga`),
+    KEY `fk_072` (`idInmobiliaria`, `idPersonaRevisora`),
     CONSTRAINT `fk_069` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_070` FOREIGN KEY (`idInmobiliaria`, `idPago`) REFERENCES `pagos` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_071` FOREIGN KEY (`idInmobiliaria`, `idPersonaCarga`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -648,6 +697,7 @@ CREATE TABLE IF NOT EXISTS `cobros` (
     UNIQUE KEY `uq_Cobros_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_Cobros_pago_propietario` (`idInmobiliaria`, `idPago`, `idPropietario`),
     KEY `idx_Cobros_1` (`idInmobiliaria`, `idPropietario`, `idEstado`),
+    KEY `fk_076` (`idEstado`),
     CONSTRAINT `fk_073` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_074` FOREIGN KEY (`idInmobiliaria`, `idPago`) REFERENCES `pagos` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_075` FOREIGN KEY (`idInmobiliaria`, `idPropietario`) REFERENCES `propietarios` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -669,9 +719,10 @@ CREATE TABLE IF NOT EXISTS `cobrosConceptos` (
     UNIQUE KEY `uq_CobrosConceptos_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_CobrosConceptos_1` (`idCobro`, `idConcepto`),
     KEY `idx_CobrosConceptos_concepto_tenant` (`idConcepto`, `conceptoTenantClave`),
-    CONSTRAINT `fk_CobrosConceptos_inmobiliaria` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    KEY `fk_CobrosConceptos_cobro` (`idInmobiliaria`, `idCobro`),
     CONSTRAINT `fk_CobrosConceptos_cobro` FOREIGN KEY (`idInmobiliaria`, `idCobro`) REFERENCES `cobros` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_CobrosConceptos_concepto` FOREIGN KEY (`idConcepto`, `conceptoTenantClave`) REFERENCES `conceptosPago` (`id`, `tenantClave`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT `fk_CobrosConceptos_inmobiliaria` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `ck_CobrosConceptos_tenant` CHECK (`conceptoTenantClave` = 0 OR `conceptoTenantClave` = `idInmobiliaria`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -684,6 +735,7 @@ CREATE TABLE IF NOT EXISTS `notificaciones` (
     `fechaCreacion` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Notificaciones_tenant_id` (`idInmobiliaria`, `id`),
+    KEY `fk_078` (`idTipo`),
     CONSTRAINT `fk_077` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_078` FOREIGN KEY (`idTipo`) REFERENCES `tiposNotificaciones` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -698,9 +750,11 @@ CREATE TABLE IF NOT EXISTS `personasNotificaciones` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_personas_notificaciones_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_personas_notificaciones_1` (`idPersona`, `idNotificacion`),
+    KEY `fk_081` (`idInmobiliaria`, `idNotificacion`),
+    KEY `fk_personas_notificaciones_persona` (`idInmobiliaria`, `idPersona`),
     CONSTRAINT `fk_079` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT `fk_personas_notificaciones_persona` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE CASCADE,
-    CONSTRAINT `fk_081` FOREIGN KEY (`idInmobiliaria`, `idNotificacion`) REFERENCES `notificaciones` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+    CONSTRAINT `fk_081` FOREIGN KEY (`idInmobiliaria`, `idNotificacion`) REFERENCES `notificaciones` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT `fk_personas_notificaciones_persona` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `conversaciones` (
@@ -712,6 +766,7 @@ CREATE TABLE IF NOT EXISTS `conversaciones` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Conversaciones_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_Conversaciones_1` (`idInmobiliaria`, `idPersona1`, `idPersona2`),
+    KEY `fk_084` (`idInmobiliaria`, `idPersona2`),
     CONSTRAINT `fk_082` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_083` FOREIGN KEY (`idInmobiliaria`, `idPersona1`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_084` FOREIGN KEY (`idInmobiliaria`, `idPersona2`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -728,6 +783,8 @@ CREATE TABLE IF NOT EXISTS `conversacionesEstado` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_conversaciones_estado_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_conversaciones_estado_1` (`idConversacion`, `idPersona`),
+    KEY `fk_086` (`idInmobiliaria`, `idConversacion`),
+    KEY `fk_087` (`idInmobiliaria`, `idPersona`),
     CONSTRAINT `fk_085` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_086` FOREIGN KEY (`idInmobiliaria`, `idConversacion`) REFERENCES `conversaciones` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_087` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT
@@ -743,7 +800,8 @@ CREATE TABLE IF NOT EXISTS `mensajes` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Mensajes_tenant_id` (`idInmobiliaria`, `id`),
     KEY `idx_Mensajes_1` (`idConversacion`, `fecha`),
-    KEY `idx_Mensajes_2` (`idConversacion`, `id`),
+    KEY `fk_089` (`idInmobiliaria`, `idPersona`),
+    KEY `fk_090` (`idInmobiliaria`, `idConversacion`),
     CONSTRAINT `fk_088` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_089` FOREIGN KEY (`idInmobiliaria`, `idPersona`) REFERENCES `personas` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_090` FOREIGN KEY (`idInmobiliaria`, `idConversacion`) REFERENCES `conversaciones` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT
@@ -759,6 +817,7 @@ CREATE TABLE IF NOT EXISTS `mensajesAdjuntos` (
     `tamanioBytes` BIGINT NULL,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_mensajes_adjuntos_tenant_id` (`idInmobiliaria`, `id`),
+    KEY `fk_092` (`idInmobiliaria`, `idMensaje`),
     CONSTRAINT `fk_091` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_092` FOREIGN KEY (`idInmobiliaria`, `idMensaje`) REFERENCES `mensajes` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `ck_46_1` CHECK (`tamanioBytes` IS NULL OR `tamanioBytes` >= 0)
@@ -780,6 +839,11 @@ CREATE TABLE IF NOT EXISTS `documentos` (
     `motivoArchivo` VARCHAR(500) NULL,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_Documentos_tenant_id` (`idInmobiliaria`, `id`),
+    KEY `fk_097` (`idInmobiliaria`, `idPropiedad`),
+    KEY `fk_098` (`idInmobiliaria`, `idContrato`),
+    KEY `fk_099` (`idInmobiliaria`, `idPersona`),
+    KEY `fk_100` (`idInmobiliaria`, `idReporte`),
+    KEY `fk_101` (`idInmobiliaria`, `idCobro`),
     CONSTRAINT `fk_096` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_097` FOREIGN KEY (`idInmobiliaria`, `idPropiedad`) REFERENCES `propiedades` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_098` FOREIGN KEY (`idInmobiliaria`, `idContrato`) REFERENCES `contratos` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -804,6 +868,8 @@ CREATE TABLE IF NOT EXISTS `versionesDocumentos` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_VersionesDocumentos_tenant_id` (`idInmobiliaria`, `id`),
     UNIQUE KEY `uq_VersionesDocumentos_1` (`idDocumento`, `numeroVersion`),
+    KEY `fk_103` (`idInmobiliaria`, `idDocumento`),
+    KEY `fk_104` (`idInmobiliaria`, `idUsuarioAutor`),
     CONSTRAINT `fk_102` FOREIGN KEY (`idInmobiliaria`) REFERENCES `inmobiliaria` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_103` FOREIGN KEY (`idInmobiliaria`, `idDocumento`) REFERENCES `documentos` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT `fk_104` FOREIGN KEY (`idInmobiliaria`, `idUsuarioAutor`) REFERENCES `usuarios` (`idInmobiliaria`, `id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
@@ -820,35 +886,95 @@ CREATE TABLE IF NOT EXISTS `contVisitas` (
     CONSTRAINT `ck_ContVisitas_1` CHECK (`cantidad` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `roles` (`nombre`, `ambito`) VALUES
-    ('Superadministrador', 'PLATAFORMA'),
-    ('Administrador', 'INMOBILIARIA'),
-    ('Agente inmobiliario', 'INMOBILIARIA'),
-    ('Propietario', 'INMOBILIARIA'),
-    ('Inquilino', 'INMOBILIARIA')
-ON DUPLICATE KEY UPDATE `ambito` = VALUES(`ambito`);
+INSERT INTO `roles` (`id`, `nombre`, `ambito`) VALUES
+    (1, 'Superadministrador', 'PLATAFORMA'),
+    (2, 'Administrador', 'INMOBILIARIA'),
+    (3, 'Agente inmobiliario', 'INMOBILIARIA'),
+    (4, 'Propietario', 'INMOBILIARIA'),
+    (5, 'Inquilino', 'INMOBILIARIA');
 
-INSERT IGNORE INTO `tiposContratos` (`nombre`) VALUES ('Alquiler'), ('Venta');
-INSERT IGNORE INTO `tiposNotificaciones` (`nombre`) VALUES
-    ('Cuenta'), ('Contrato'), ('Mantenimiento'), ('Mensaje'), ('Pago'), ('Visita');
-INSERT IGNORE INTO `tiposParticipacion` (`nombre`) VALUES
-    ('Propietario'), ('Inquilino'), ('Comprador'), ('Vendedor'), ('Garante');
+INSERT INTO `tiposContratos` (`id`, `nombre`) VALUES
+    (1, 'Alquiler'),
+    (2, 'Venta');
 
-INSERT IGNORE INTO `estadosComerciales` (`nombre`) VALUES
-    ('Disponible Venta'), ('Disponible Alquiler'), ('Reservada'), ('Alquilada'), ('Vendida'), ('Inactiva');
-INSERT IGNORE INTO `tiposPropiedades` (`nombre`) VALUES
-    ('Casa'), ('Departamento'), ('Local'), ('Terreno');
-INSERT IGNORE INTO `servicios` (`nombre`) VALUES
-    ('Agua'), ('Gas'), ('Luz'), ('Estacionamiento');
-INSERT IGNORE INTO `estadosVisitas` (`nombre`) VALUES
-    ('Programada'), ('Realizada'), ('Cancelada');
-INSERT IGNORE INTO `estadosContratos` (`nombre`) VALUES
-    ('Borrador'), ('Vigente'), ('Finalizado'), ('Rescindido'), ('Anulado');
-INSERT IGNORE INTO `estadosPagos` (`nombre`) VALUES
-    ('Pendiente'), ('En revision'), ('Aprobado'), ('Rechazado'), ('Anulado');
-INSERT IGNORE INTO `estadosReportes` (`nombre`) VALUES
-    ('Abierto'), ('En proceso'), ('Resuelto');
-INSERT IGNORE INTO `categorias` (`nombre`) VALUES
-    ('Plomería'), ('Electricidad'), ('Gas'), ('Pintura'), ('Carpintería'), ('Otro');
-INSERT IGNORE INTO `estadosCobros` (`nombre`) VALUES
-    ('Pendiente'), ('Liquidado'), ('Anulado');
+INSERT INTO `tiposNotificaciones` (`id`, `nombre`) VALUES
+    (1, 'Pago'),
+    (2, 'Contrato'),
+    (3, 'Visita'),
+    (4, 'Mantenimiento'),
+    (5, 'Mensaje'),
+    (6, 'Cuenta');
+
+INSERT INTO `tiposParticipacion` (`id`, `nombre`) VALUES
+    (1, 'Propietario'),
+    (2, 'Inquilino'),
+    (3, 'Comprador'),
+    (4, 'Vendedor'),
+    (5, 'Garante');
+
+INSERT INTO `estadosComerciales` (`id`, `nombre`) VALUES
+    (2, 'Reservada'),
+    (3, 'Alquilada'),
+    (4, 'Vendida'),
+    (5, 'Inactiva'),
+    (6, 'Disponible Venta'),
+    (7, 'Disponible Alquiler');
+
+INSERT INTO `tiposPropiedades` (`id`, `nombre`) VALUES
+    (1, 'Casa'),
+    (2, 'Departamento'),
+    (3, 'Terreno'),
+    (4, 'Local'),
+    (5, 'Oficina'),
+    (6, 'Duplex');
+
+INSERT INTO `servicios` (`id`, `nombre`) VALUES
+    (1, 'Agua'),
+    (2, 'Electricidad'),
+    (3, 'Gas'),
+    (4, 'Internet'),
+    (5, 'Cloacas'),
+    (6, 'Calefaccion'),
+    (7, 'Cochera'),
+    (8, 'Balcon'),
+    (9, 'Parrilla'),
+    (10, 'Ascensor'),
+    (11, 'Luz'),
+    (12, 'Estacionamiento');
+
+INSERT INTO `estadosVisitas` (`id`, `nombre`) VALUES
+    (1, 'Programada'),
+    (2, 'Realizada'),
+    (3, 'Cancelada');
+
+INSERT INTO `estadosContratos` (`id`, `nombre`) VALUES
+    (1, 'Borrador'),
+    (2, 'Vigente'),
+    (3, 'Finalizado'),
+    (4, 'Rescindido'),
+    (5, 'Anulado');
+
+INSERT INTO `estadosPagos` (`id`, `nombre`) VALUES
+    (1, 'Pendiente'),
+    (2, 'En revision'),
+    (3, 'Aprobado'),
+    (4, 'Rechazado'),
+    (5, 'Anulado');
+
+INSERT INTO `estadosReportes` (`id`, `nombre`) VALUES
+    (1, 'Abierto'),
+    (2, 'En proceso'),
+    (3, 'Resuelto');
+
+INSERT INTO `categorias` (`id`, `nombre`) VALUES
+    (1, 'Plomeria'),
+    (2, 'Electricidad'),
+    (3, 'Gas'),
+    (4, 'Humedad'),
+    (5, 'Cerrajeria'),
+    (6, 'Calefaccion');
+
+INSERT INTO `estadosCobros` (`id`, `nombre`) VALUES
+    (1, 'Pendiente'),
+    (2, 'Liquidado'),
+    (3, 'Anulado');

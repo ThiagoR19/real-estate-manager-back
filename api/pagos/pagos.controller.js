@@ -2,7 +2,6 @@ const path = require("path")
 const service = require("./pagos.service")
 const archivos = require("../../utils/archivos")
 const { exito, fallo } = require("../../utils/res")
-const { emitirNotificacion } = require("../notificaciones/notificaciones.eventos")
 const {
   crearPagoSchema,
   modificarPagoSchema,
@@ -25,7 +24,6 @@ function responder(res, resultado, http = 200, clave = "pago") {
   if (resultado.error) {
     return fallo(res, resultado.error, { mensaje: resultado.mensaje, detalles: resultado.detalles })
   }
-  if (resultado.aviso) emitirNotificacion(resultado.aviso)
   return exito(res, resultado[clave], { http })
 }
 

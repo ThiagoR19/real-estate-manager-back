@@ -4,7 +4,6 @@ const { Server } = require("socket.io")
 const { validarSesion } = require("../middlewares/autenticar")
 const { ERRORES } = require("../utils/res")
 const registrarChat = require("./chat.socket")
-const registrarNotificaciones = require("./notificaciones.socket")
 
 const frontURL = process.env.FRONT_URL
 let io = null
@@ -50,7 +49,6 @@ function iniciarSocket(servidor) {
   })
 
   io.use(autenticarSocket)
-  registrarNotificaciones(io, salaUsuario)
 
   io.on("connection", (socket) => {
     const { id, idInmobi } = socket.usuario
