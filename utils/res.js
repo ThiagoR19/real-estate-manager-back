@@ -38,7 +38,7 @@ function exito(res, data, { http = 200, paginacion } = {}) {
 
 function fallo(res, codigo, { mensaje, detalles } = {}) {
   const codigoRespuesta = Object.hasOwn(ERRORES, codigo) ? codigo : "ERROR_INTERNO"
-  const definido = ERRORES[codigoRespuesta]
+  const definido = ERRORES[codigoRespuesta] 
   const error = { codigo: codigoRespuesta, mensaje: mensaje || definido.mensaje }
   if (detalles) { error.detalles = detalles }
   return res.status(definido.http).json({ status: definido.http >= 500 ? "error" : "fail", error })

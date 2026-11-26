@@ -16,8 +16,7 @@ async function validarSesion(token) {
   if (revocaciones.length) return null
 
   const [cuentas] = await db.execute(
-    `SELECT u.idRol, u.idInmobiliaria, p.nombre, p.apellido
-     FROM usuarios u
+    `SELECT u.idRol, u.idInmobiliaria, p.nombre, p.apellido FROM usuarios u
      INNER JOIN personas p ON p.id = u.idPersona
        AND (p.idInmobiliaria <=> u.idInmobiliaria)
      WHERE u.id = ? AND u.fechaActivacion IS NOT NULL
@@ -33,9 +32,7 @@ async function validarSesion(token) {
 
 async function autenticar(req, res, next) {
   const header = req.headers.authorization
-  if (!header || !header.startsWith("Bearer ")) {
-    return fallo(res, "TOKEN_FALTANTE")
-  }
+  if (!header || !header.startsWith("Bearer ")) return fallo(res, "TOKEN_FALTANTE")
 
   const token = header.split(" ")[1]
   try {

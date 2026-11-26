@@ -17,24 +17,24 @@ router.use("/:id/archivos", async (req, res, next) => {
     const entidad = await service.buscarPorId(req.usuario, id)
     if (!entidad) return fallo(res, "NO_ENCONTRADO")
     if (req.method !== "GET" && ![ADMIN, AGENTE].includes(req.usuario.rol)) {
-      const [personas] = await db.execute(
-        "SELECT idPersona FROM usuarios WHERE id = ? AND idInmobiliaria = ?",
-        [req.usuario.id, entidad.idInmobiliaria]
-      )
+      const [personas] = await db.execute("SELECT idPersona FROM usuarios WHERE id = ? AND idInmobiliaria = ?", [req.usuario.id, entidad.idInmobiliaria])
       if (personas[0]?.idPersona !== entidad.idPersonaReporta) return fallo(res, "SIN_PERMISO")
     }
     req.entidadArchivos = entidad
     next()
   } catch (error) { next(error) }
 })
+
 router.get("/:id/archivos", controller.listarArchivos)
 router.post("/:id/archivos/documentos", recibirArchivos("documentos", { maximo: 5, megabytes: 10 }), controller.cargarDocumentos)
 router.put("/:id/archivos/documentos/:idArchivo", recibirArchivos("documentos", { megabytes: 10 }), controller.modificarDocumento)
 router.get("/:id/archivos/documentos/:idArchivo", controller.descargarDocumento)
 router.delete("/:id/archivos/documentos/:idArchivo", controller.eliminarDocumento)
+
 router.post("/:id/archivos/imagenes", recibirArchivos("imagenes", { maximo: 10 }), controller.cargarImagenes)
 router.put("/:id/archivos/imagenes/:idArchivo", recibirArchivos("imagenes"), controller.modificarImagen)
 router.delete("/:id/archivos/imagenes/:idArchivo", controller.eliminarImagen)
+
 router.get("/catalogos", controller.catalogos)
 router.get("/", controller.listar)
 router.get("/:id", controller.obtenerPorId)

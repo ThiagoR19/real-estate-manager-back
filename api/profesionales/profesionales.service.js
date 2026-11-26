@@ -212,7 +212,7 @@ async function actualizar(usuario, id, cuerpo = {}) {
       direccion: "direccion",
     }
     const cambiosPersona = Object.entries(camposPersona)
-      .filter(([campo]) => Object.prototype.hasOwnProperty.call(cuerpo, campo))
+      .filter(([campo]) => Object.hasOwn(cuerpo, campo))
 
     if (cambiosPersona.length) {
       await conexion.execute(
@@ -227,7 +227,7 @@ async function actualizar(usuario, id, cuerpo = {}) {
       )
     }
 
-    if (Object.prototype.hasOwnProperty.call(cuerpo, "profesion")) {
+    if (Object.hasOwn(cuerpo, "profesion")) {
       await conexion.execute(
         `UPDATE profesionales
          SET profesion = ?

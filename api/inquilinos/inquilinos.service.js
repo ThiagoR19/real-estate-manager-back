@@ -262,7 +262,7 @@ async function actualizar(usuario, id, cuerpo = {}) {
       direccion: "direccion",
     }
     const cambiosPersona = Object.entries(camposPersona)
-      .filter(([campo]) => Object.prototype.hasOwnProperty.call(cuerpo, campo))
+      .filter(([campo]) => Object.hasOwn(cuerpo, campo))
 
     if (cambiosPersona.length) {
       await conexion.execute(
@@ -273,14 +273,14 @@ async function actualizar(usuario, id, cuerpo = {}) {
       )
     }
 
-    if (Object.prototype.hasOwnProperty.call(cuerpo, "activo")) {
+    if (Object.hasOwn(cuerpo, "activo")) {
       await conexion.execute(
         "UPDATE inquilinos SET activo = ? WHERE id = ? AND idInmobiliaria = ?",
         [cuerpo.activo, id, usuario.idInmobi]
       )
     }
 
-    if (Object.prototype.hasOwnProperty.call(cuerpo, "idPropiedad")) {
+    if (Object.hasOwn(cuerpo, "idPropiedad")) {
       const [propiedades] = await conexion.execute(
         "SELECT id FROM propiedades WHERE id = ? AND idInmobiliaria = ?",
         [cuerpo.idPropiedad, usuario.idInmobi]

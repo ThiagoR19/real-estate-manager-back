@@ -135,7 +135,7 @@ async function buscarPorId(usuario, id) {
 }
 
 async function guardarRelaciones(conexion, idInmobiliaria, idPropiedad, cuerpo) {
-  if (Object.prototype.hasOwnProperty.call(cuerpo, "idPropietario")) {
+  if (Object.hasOwn(cuerpo, "idPropietario")) {
     let idPersona = null
     if (cuerpo.idPropietario) {
       const [[propietario]] = await conexion.execute(
@@ -158,7 +158,7 @@ async function guardarRelaciones(conexion, idInmobiliaria, idPropiedad, cuerpo) 
       [idInmobiliaria, idPropiedad, idPersona])
     }
   }
-  if (Object.prototype.hasOwnProperty.call(cuerpo, "servicios")) {
+  if (Object.hasOwn(cuerpo, "servicios")) {
     const ids = cuerpo.servicios || []
     if (ids.length) {
       const [validos] = await conexion.execute(
@@ -266,7 +266,7 @@ async function actualizar(usuario, id, cuerpo = {}) {
     habitaciones: "habitaciones",
     datosContrato: "datosContrato",
   }
-  const cambios = Object.entries(campos).filter(([campo]) => Object.prototype.hasOwnProperty.call(cuerpo, campo))
+  const cambios = Object.entries(campos).filter(([campo]) => Object.hasOwn(cuerpo, campo))
   const datosContrato = normalizarDatosContrato(cuerpo.datosContrato)
   if (datosContrato && !cambios.some(([campo]) => campo === "idEstadoComercial")) {
     cambios.unshift(["idEstadoComercial", "idEstadoComercial"])
