@@ -6,6 +6,7 @@ const texto = (max) => z.string().trim().min(1).max(max)
 const textoOpcional = (max) => z.preprocess((v) => typeof v === "string" && !v.trim() ? null : v, z.string().trim().max(max).nullable().optional())
 
 const adminsQuerySchema = z.object({
+  idInmobiliaria: z.preprocess((valor) => valor === "" ? undefined : valor, idCoercible.optional()),
   page: z.preprocess(
     (valor) => valor === "" ? undefined : valor,
     z.coerce.number().int().min(1).default(1)

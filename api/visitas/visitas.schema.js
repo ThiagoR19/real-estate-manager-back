@@ -54,7 +54,23 @@ const visitasQuerySchema = z.object({
   ),
 }).strict()
 
+const DIAS_MAXIMOS_CALENDARIO = 42
+const UN_DIA = 24 * 60 * 60 * 1000
+
+const calendarioQuerySchema = z.object({
+  desde: z.iso.date(),
+  hasta: z.iso.date(),
+  idAgente: idQuery,
+}).strict().refine(({ desde, hasta }) => desde <= hasta, {
+  message: "La fecha desde no puede ser posterior a hasta",
+  path: ["desde"],
+}).refine(({ desde, hasta }) => (Date.parse(hasta) - Date.parse(desde)) / UN_DIA < DIAS_MAXIMOS_CALENDARIO, {
+  message: `El período no puede superar ${DIAS_MAXIMOS_CALENDARIO} días`,
+  path: ["hasta"],
+})
+
 module.exports = {
+  calendarioQuerySchema,
   idVisitaSchema,
   programarVisitaSchema,
   modificarVisitaSchema,

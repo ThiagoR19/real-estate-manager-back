@@ -22,11 +22,18 @@ async function buscarAdmin(id, conexion = db) {
 async function listar(query = {}) {
   const pagina = Number(query.page || 1)
   const limite = Number(query.limit || 10)
+  const condiciones = ["u.idRol = ?"]
+  const parametros = [ADMIN]
+  if (query.idInmobiliaria) {
+    condiciones.push("u.idInmobiliaria = ?")
+    parametros.push(query.idInmobiliaria)
+  }
+  const donde = condiciones.join(" AND ")
   const [admins] = await db.execute(
-    `${SELECT_ADMIN} WHERE u.idRol = ? ORDER BY p.apellido, p.nombre, u.id LIMIT ? OFFSET ?`,
-    [ADMIN, limite, (pagina - 1) * limite]
+    `${SELECT_ADMIN} WHERE ${donde} ORDER BY p.apellido, p.nombre, u.id LIMIT ? OFFSET ?`,
+    [...parametros, limite, (pagina - 1) * limite]
   )
-  const [conteo] = await db.execute("SELECT COUNT(*) AS total FROM usuarios WHERE idRol = ?", [ADMIN])
+  const [conteo] = await db.execute(`SELECT COUNT(*) AS total FROM usuarios u WHERE ${donde}`, parametros)
   const total = Number(conteo[0].total)
   return { items: admins.map(incluirFotoPerfil), paginacion: { pagina, limite, total, paginas: Math.ceil(total / limite) } }
 }

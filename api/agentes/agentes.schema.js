@@ -12,6 +12,8 @@ const numeroQuery = (reglas) => z.preprocess(
 
 const agentesQuerySchema = z.object({
   idInmobiliaria: numeroQuery(idCoercible),
+  idArea: numeroQuery(idCoercible),
+  estado: z.preprocess((valor) => valor === "" ? undefined : valor, z.enum(["ACTIVO", "PENDIENTE_ACTIVACION"]).optional()),
   q: z.preprocess(
     (valor) => valor === "" ? undefined : valor,
     z.string().trim().max(255).optional()

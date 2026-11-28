@@ -68,6 +68,7 @@ const pagosQuerySchema = z.object({
   idContrato: z.preprocess(vacioAIndefinido, id.optional()),
   estado: z.preprocess(vacioAIndefinido, z.enum(ESTADOS).optional()),
   anio: z.preprocess(vacioAIndefinido, z.coerce.number().int().min(2000).max(2100).optional()),
+  enviados: z.preprocess(vacioAIndefinido, z.literal("1").optional()),
   page: z.preprocess(vacioAIndefinido, z.coerce.number().int().min(1).max(1000000).default(1)),
   limit: z.preprocess(vacioAIndefinido, z.coerce.number().int().min(1).max(12).default(12)),
 }).strict()

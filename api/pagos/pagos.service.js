@@ -435,6 +435,11 @@ async function listar(usuario, filtros = {}) {
     condiciones.push("p.periodo >= ? AND p.periodo < ?")
     parametros.push(`${filtros.anio}-01-01`, `${filtros.anio + 1}-01-01`)
   }
+  if (filtros.enviados) {
+    condiciones.push(`ep.nombre <> 'Pendiente' AND EXISTS (
+      SELECT 1 FROM comprobantes co WHERE co.idPago = p.id AND co.idInmobiliaria = p.idInmobiliaria
+    )`)
+  }
 
   const donde = `WHERE ${condiciones.join(" AND ")}`
   const offset = (page - 1) * limit

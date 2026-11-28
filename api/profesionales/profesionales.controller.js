@@ -9,6 +9,10 @@ async function listar(req, res) {
   return exito(res, resultado.items, { paginacion: resultado.paginacion })
 }
 
+async function profesiones(req, res) {
+  return exito(res, await service.profesiones(req.usuario))
+}
+
 async function crear(req, res) {
   const cuerpo = crearProfesionalSchema.parse(req.body)
 
@@ -38,4 +42,4 @@ async function valorar(req, res) {
   return exito(res, await service.valorar(req.usuario, id, puntuacion), { http: 201 })
 }
 
-module.exports = { listar, crear, actualizar, eliminar, valorar }
+module.exports = { listar, profesiones, crear, actualizar, eliminar, valorar }

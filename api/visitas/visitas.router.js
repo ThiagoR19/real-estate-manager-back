@@ -5,6 +5,7 @@ const controller = require("./visitas.controller")
 
 router.get("/", permitir(ADMIN, AGENTE), controller.listar)
 router.get("/clientes", permitir(ADMIN, AGENTE), controller.listarClientes)
+router.get("/calendario", permitir(ADMIN, AGENTE), controller.calendario)
 router.get("/:id", permitir(ADMIN, AGENTE), controller.consultar)
 
 router.use(permitir(AGENTE))

@@ -13,6 +13,8 @@ const numeroQuery = (reglas) => z.preprocess(
 
 const reportesQuerySchema = z.object({
   idInmobiliaria: numeroQuery(idCoercible),
+  idPropiedad: numeroQuery(idCoercible),
+  pendientes: z.preprocess((valor) => valor === "" ? undefined : valor, z.literal("1").optional()),
   q: z.preprocess(
     (valor) => valor === "" ? undefined : valor,
     z.string().trim().max(255).optional()

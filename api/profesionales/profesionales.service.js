@@ -45,7 +45,7 @@ function alcance(usuario, valor) {
   return valor
 }
 
-function condiciones(usuario, valorInmobiliaria, busqueda) {
+function condiciones(usuario, valorInmobiliaria, busqueda, profesion) {
   const idInmobiliaria = alcance(usuario, valorInmobiliaria)
   const filtros = []
   const parametros = []
@@ -53,6 +53,11 @@ function condiciones(usuario, valorInmobiliaria, busqueda) {
   if (idInmobiliaria !== undefined && idInmobiliaria !== null) {
     filtros.push("pr.idInmobiliaria = ?")
     parametros.push(idInmobiliaria)
+  }
+
+  if (profesion) {
+    filtros.push("pr.profesion = ?")
+    parametros.push(profesion)
   }
 
   if (busqueda) {
@@ -84,7 +89,7 @@ async function buscarPorIdConConexion(usuario, id, conexion) {
 }
 
 async function listar(usuario, query = {}) {
-  const filtro = condiciones(usuario, query.idInmobiliaria, query.q)
+  const filtro = condiciones(usuario, query.idInmobiliaria, query.q, query.profesion)
   const pagina = Math.max(1, Number.parseInt(query.page, 10) || 1)
   const limite = Math.min(10, Math.max(1, Number.parseInt(query.limit, 10) || 10))
   const offset = (pagina - 1) * limite
@@ -118,6 +123,15 @@ async function listar(usuario, query = {}) {
       paginas: Math.ceil(total / limite),
     },
   }
+}
+
+async function profesiones(usuario) {
+  const filtro = condiciones(usuario)
+  const [filas] = await db.execute(
+    `SELECT DISTINCT pr.profesion FROM profesionales pr${filtro.sql} ORDER BY pr.profesion`,
+    filtro.parametros
+  )
+  return filas.map((fila) => fila.profesion)
 }
 
 async function buscarPorId(usuario, id) {
@@ -299,4 +313,4 @@ async function valorar(usuario, id, puntuacion) {
   return buscarPorId(usuario, id)
 }
 
-module.exports = { listar, buscarPorId, crear, actualizar, eliminar, valorar }
+module.exports = { listar, profesiones, buscarPorId, crear, actualizar, eliminar, valorar }

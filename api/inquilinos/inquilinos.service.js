@@ -5,6 +5,7 @@ const { crearEnlaceActivacion, crearTokenActivacion } = require("../../utils/act
 const { INQUILINO } = require("../../config/roles")
 const { desconectarUsuario } = require("../../sockets/sockets")
 const { avisarAlta } = require("../notificaciones/notificaciones.cuentas")
+const { fechaLocal, sumarDias, mesDe } = require("../../utils/fechas")
 
 const SELECT_INQUILINO = `
   SELECT
@@ -66,7 +67,13 @@ const SELECT_INQUILINO = `
     AND prop.idInmobiliaria = c.idInmobiliaria
 `
 
-function condiciones(inmobiliaria, busqueda) {
+const DESDE_INQUILINO = SELECT_INQUILINO.slice(SELECT_INQUILINO.indexOf("FROM inquilinos i"))
+
+function finDelVencimiento(vencimiento, hoy) {
+  return vencimiento === "mes" ? sumarDias(mesDe(hoy).siguiente, -1) : sumarDias(hoy, 30)
+}
+
+function condiciones(inmobiliaria, busqueda, { idPropiedad, estado, contrato, vencimiento } = {}) {
   const filtros = ["i.idInmobiliaria = ?", "u.idRol = ?"]
   const parametros = [inmobiliaria, INQUILINO]
 
@@ -77,6 +84,25 @@ function condiciones(inmobiliaria, busqueda) {
     )`)
     const texto = `%${busqueda}%`
     parametros.push(texto, texto, texto, texto, texto)
+  }
+
+  if (idPropiedad) {
+    filtros.push("COALESCE(i.idPropiedad, c.idPropiedad) = ?")
+    parametros.push(idPropiedad)
+  }
+
+  if (estado) {
+    filtros.push(estado === "activo" ? "i.activo = TRUE" : "i.activo = FALSE")
+  }
+
+  if (contrato || vencimiento) {
+    filtros.push("ec.nombre = 'Vigente'")
+  }
+
+  if (vencimiento) {
+    const hoy = fechaLocal()
+    filtros.push("c.fechaFin BETWEEN ? AND ?")
+    parametros.push(hoy, finDelVencimiento(vencimiento, hoy))
   }
 
   return { filtros: filtros.join(" AND "), parametros }
@@ -92,7 +118,7 @@ async function buscarInquilino(id, inmobiliaria, conexion = db) {
 }
 
 async function listar(usuario, query = {}) {
-  const filtro = condiciones(usuario.idInmobi, query.q)
+  const filtro = condiciones(usuario.idInmobi, query.q, query)
   const pagina = Number(query.page || 1)
   const limite = Number(query.limit || 10)
   const offset = (pagina - 1) * limite
@@ -107,13 +133,7 @@ async function listar(usuario, query = {}) {
     ),
     db.execute(
       `SELECT COUNT(*) AS total
-       FROM inquilinos i
-       INNER JOIN personas p
-         ON p.id = i.idPersona
-         AND p.idInmobiliaria = i.idInmobiliaria
-       INNER JOIN usuarios u
-         ON u.idPersona = p.id
-         AND u.idInmobiliaria = i.idInmobiliaria
+       ${DESDE_INQUILINO}
        WHERE ${filtro.filtros}`,
       filtro.parametros
     ),
@@ -129,6 +149,20 @@ async function listar(usuario, query = {}) {
       paginas: Math.ceil(total / limite),
     },
   }
+}
+
+async function propiedadesConInquilinos(usuario) {
+  const filtro = condiciones(usuario.idInmobi)
+  const [filas] = await db.execute(
+    `SELECT DISTINCT pr.id, pr.nombre
+     FROM (SELECT COALESCE(i.idPropiedad, c.idPropiedad) AS idPropiedad ${DESDE_INQUILINO} WHERE ${filtro.filtros}) asignadas
+     INNER JOIN propiedades pr
+       ON pr.id = asignadas.idPropiedad
+       AND pr.idInmobiliaria = ?
+     ORDER BY pr.nombre`,
+    [...filtro.parametros, usuario.idInmobi]
+  )
+  return filas
 }
 
 async function buscarPorId(usuario, id) {
@@ -582,4 +616,4 @@ async function eliminarDocumento(entidad, idArchivo) {
   await limpiar(versiones.map((version) => ({ destino: "documentos", nombre: version.rutaArchivo, privado: true })))
 }
 
-module.exports = { listar, buscarPorId, crear, generarEnlaceActivacion, actualizar, eliminar, contarActivos, personaDelUsuario , listarArchivos, cargarFoto, eliminarFoto, listarDocumentos, buscarDocumento, cargarDocumentos, modificarDocumento, eliminarDocumento}
+module.exports = { listar, propiedadesConInquilinos, buscarPorId, crear, generarEnlaceActivacion, actualizar, eliminar, contarActivos, personaDelUsuario , listarArchivos, cargarFoto, eliminarFoto, listarDocumentos, buscarDocumento, cargarDocumentos, modificarDocumento, eliminarDocumento}

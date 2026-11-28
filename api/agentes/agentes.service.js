@@ -46,7 +46,7 @@ function inmobiliaria(usuario, valor) {
   return usuario.rol === SUPERADMIN ? valor || null : usuario.idInmobi
 }
 
-function filtro(usuario, valor, busqueda) {
+function filtro(usuario, valor, busqueda, { idArea, estado } = {}) {
   const idInmobiliaria = inmobiliaria(usuario, valor)
   const condiciones = ["u.idRol = ?"]
   const parametros = [AGENTE]
@@ -54,6 +54,15 @@ function filtro(usuario, valor, busqueda) {
   if (idInmobiliaria !== null) {
     condiciones.push("a.idInmobiliaria = ?")
     parametros.push(idInmobiliaria)
+  }
+
+  if (idArea) {
+    condiciones.push("a.idArea = ?")
+    parametros.push(idArea)
+  }
+
+  if (estado) {
+    condiciones.push(estado === "ACTIVO" ? "u.fechaActivacion IS NOT NULL" : "u.fechaActivacion IS NULL")
   }
 
   if (busqueda) {
@@ -78,7 +87,7 @@ async function buscarPorId(usuario, id) {
 }
 
 async function listar(usuario, query = {}) {
-  const condiciones = filtro(usuario, query.idInmobiliaria, query.q)
+  const condiciones = filtro(usuario, query.idInmobiliaria, query.q, query)
   const pagina = Number(query.page || 1)
   const limite = Number(query.limit || 10)
   const offset = (pagina - 1) * limite

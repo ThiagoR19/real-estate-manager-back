@@ -50,6 +50,14 @@ const idInquilinoSchema = z.object({
   id,
 }).strict()
 
-const inquilinosQuerySchema = z.object(paginacion).strict()
+const filtroOpcional = (regla) => z.preprocess((valor) => valor === "" ? undefined : valor, regla.optional())
+
+const inquilinosQuerySchema = z.object({
+  ...paginacion,
+  idPropiedad: filtroOpcional(id),
+  estado: filtroOpcional(z.enum(["activo", "inactivo"])),
+  contrato: filtroOpcional(z.literal("Vigente")),
+  vencimiento: filtroOpcional(z.enum(["mes", "30dias"])),
+}).strict()
 
 module.exports = { crearInquilinoSchema, actualizarInquilinoSchema, idInquilinoSchema, inquilinosQuerySchema }

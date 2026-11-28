@@ -43,7 +43,7 @@ function alcance(usuario, valor) {
   return usuario && usuario.idInmobi !== undefined ? usuario.idInmobi : valor
 }
 
-function condiciones(usuario, valorInmobiliaria, busqueda) {
+function condiciones(usuario, valorInmobiliaria, busqueda, { idPropiedad, pendientes } = {}) {
   const inmobiliaria = alcance(usuario, valorInmobiliaria)
   const filtros = []
   const parametros = []
@@ -93,6 +93,13 @@ function condiciones(usuario, valorInmobiliaria, busqueda) {
     const texto = `%${busqueda}%`
     parametros.push(texto, texto)
   }
+  if (idPropiedad) {
+    filtros.push("r.idPropiedad = ?")
+    parametros.push(idPropiedad)
+  }
+  if (pendientes) {
+    filtros.push("r.idEstado NOT IN (SELECT er.id FROM estadosReportes er WHERE er.nombre = 'Resuelto')")
+  }
 
   return {
     sql: filtros.length ? ` WHERE ${filtros.join(" AND ")}` : "",
@@ -102,7 +109,7 @@ function condiciones(usuario, valorInmobiliaria, busqueda) {
 }
 
 async function listar(usuario, query = {}) {
-  const filtro = condiciones(usuario, query.idInmobiliaria, query.q)
+  const filtro = condiciones(usuario, query.idInmobiliaria, query.q, query)
   const pagina = Number(query.page || 1)
   const limite = Number(query.limit || 10)
   const offset = (pagina - 1) * limite

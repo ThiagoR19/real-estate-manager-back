@@ -5,6 +5,7 @@ const controller = require("./profesionales.controller")
 
 router.use(permitir(ADMIN, AGENTE))
 
+router.get("/profesiones", controller.profesiones)
 router.get("/", controller.listar)
 router.post("/", controller.crear)
 router.put("/:id", controller.actualizar)

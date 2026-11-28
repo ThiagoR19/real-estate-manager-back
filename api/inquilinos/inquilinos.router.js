@@ -27,6 +27,7 @@ router.delete("/:id/archivos/documentos/:idArchivo", controller.eliminarDocument
 router.put("/:id/archivos/foto", recibirArchivos("fotoPerfil"), controller.cargarFoto)
 router.delete("/:id/archivos/foto", controller.eliminarFoto)
 
+router.get("/propiedades", controller.propiedades)
 router.get("/", controller.listar)
 router.get("/:id", controller.obtener)
 router.post("/", controller.crear)

@@ -7,7 +7,19 @@ const {
   cancelarVisitaSchema,
   crearClienteSchema,
   visitasQuerySchema,
+  calendarioQuerySchema,
 } = require("./visitas.schema")
+
+async function calendario(req, res, next) {
+  const filtros = calendarioQuerySchema.parse(req.query)
+
+  try {
+    return exito(res, await service.listarPeriodo(req.usuario.idInmobi, filtros))
+  }
+  catch (error) {
+    return next(error)
+  }
+}
 
 async function listar(req, res, next) {
   const filtros = visitasQuerySchema.parse(req.query)
@@ -96,4 +108,4 @@ async function cancelar(req, res, next) {
   }
 }
 
-module.exports = { listar, listarClientes, crearCliente, consultar, programar, modificar, cancelar }
+module.exports = { listar, calendario, listarClientes, crearCliente, consultar, programar, modificar, cancelar }

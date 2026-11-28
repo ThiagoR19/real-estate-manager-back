@@ -3,7 +3,7 @@ const { limpiar, guardarLote } = require("../../utils/adjuntos")
 const { problema } = require("../../utils/res")
 
 async function catalogos(usuario) {
-  const [tipos, estados, agentes, propietarios, servicios] = await Promise.all([
+  const [tipos, estados, agentes, propietarios, servicios, ubicaciones] = await Promise.all([
     db.execute("SELECT id, nombre FROM tiposPropiedades ORDER BY nombre"),
     db.execute(`SELECT id, nombre FROM estadosComerciales
       ORDER BY CASE nombre WHEN 'Disponible Venta' THEN 0 WHEN 'Disponible Alquiler' THEN 1 ELSE 2 END, id`),
@@ -14,8 +14,13 @@ async function catalogos(usuario) {
       FROM propietarios pr INNER JOIN personas p ON p.id = pr.idPersona AND p.idInmobiliaria = pr.idInmobiliaria
       WHERE pr.idInmobiliaria = ? ORDER BY p.apellido, p.nombre`, [usuario.idInmobi]),
     db.execute("SELECT id, nombre FROM servicios ORDER BY id"),
+    db.execute(`SELECT DISTINCT ubicacion FROM propiedades
+      WHERE idInmobiliaria = ? AND ubicacion IS NOT NULL AND ubicacion <> '' ORDER BY ubicacion`, [usuario.idInmobi]),
   ])
-  return { tipos: tipos[0], estados: estados[0], agentes: agentes[0], propietarios: propietarios[0], servicios: servicios[0] }
+  return {
+    tipos: tipos[0], estados: estados[0], agentes: agentes[0], propietarios: propietarios[0], servicios: servicios[0],
+    ubicaciones: ubicaciones[0].map((fila) => fila.ubicacion),
+  }
 }
 
 const SELECT_PROPIEDAD = `
@@ -52,7 +57,7 @@ function alcance(usuario, valor) {
   return valor
 }
 
-function condiciones(usuario, valorInmobiliaria, busqueda) {
+function condiciones(usuario, valorInmobiliaria, busqueda, { idTipo, idEstadoComercial, ubicacion } = {}) {
   const inmobiliaria = alcance(usuario, valorInmobiliaria)
 
   const filtros = []
@@ -61,6 +66,13 @@ function condiciones(usuario, valorInmobiliaria, busqueda) {
   if (inmobiliaria !== undefined && inmobiliaria !== null) {
     filtros.push("p.idInmobiliaria = ?")
     parametros.push(inmobiliaria)
+  }
+
+  for (const [columna, valor] of [["p.idTipo", idTipo], ["p.idEstadoComercial", idEstadoComercial], ["p.ubicacion", ubicacion]]) {
+    if (valor) {
+      filtros.push(`${columna} = ?`)
+      parametros.push(valor)
+    }
   }
 
   if (busqueda) {
@@ -77,7 +89,7 @@ function condiciones(usuario, valorInmobiliaria, busqueda) {
 }
 
 async function listar(usuario, query = {}) {
-  const filtro = condiciones(usuario, query.idInmobiliaria, query.q)
+  const filtro = condiciones(usuario, query.idInmobiliaria, query.q, query)
   const pagina = Number(query.page || 1)
   const limite = Number(query.limit || 12)
   const offset = (pagina - 1) * limite

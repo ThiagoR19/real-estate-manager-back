@@ -12,6 +12,10 @@ async function listar(req, res) {
   return exito(res, resultado.items, { paginacion: resultado.paginacion })
 }
 
+async function propiedades(req, res) {
+  return exito(res, await service.propiedadesConInquilinos(req.usuario))
+}
+
 async function obtener(req, res) {
   const { id } = idInquilinoSchema.parse(req.params)
 
@@ -98,4 +102,4 @@ async function eliminarDocumento(req, res, next) {
   } catch (error) { return error.codigo ? fallo(res, error.codigo, { mensaje: error.message, detalles: error.detalles }) : next(error) }
 }
 
-module.exports = { listar, obtener, crear, generarEnlaceActivacion, actualizar, eliminar , listarArchivos, cargarFoto, eliminarFoto, cargarDocumentos, modificarDocumento, descargarDocumento, eliminarDocumento}
+module.exports = { listar, propiedades, obtener, crear, generarEnlaceActivacion, actualizar, eliminar , listarArchivos, cargarFoto, eliminarFoto, cargarDocumentos, modificarDocumento, descargarDocumento, eliminarDocumento}

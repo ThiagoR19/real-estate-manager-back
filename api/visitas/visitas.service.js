@@ -148,6 +148,13 @@ async function listar(idInmobiliaria, filtros = {}) {
   }
 }
 
+const MAXIMO_VISITAS_CALENDARIO = 1000
+
+async function listarPeriodo(idInmobiliaria, { desde, hasta, idAgente }) {
+  const { items } = await listar(idInmobiliaria, { desde, hasta, idAgente, page: 1, limit: MAXIMO_VISITAS_CALENDARIO })
+  return items
+}
+
 async function buscarPorId(idInmobiliaria, id, conexion = db, bloquear = false) {
   const [filas] = await conexion.execute(
     `${SELECT_VISITA} ${FROM_VISITA} WHERE v.idInmobiliaria = ? AND v.id = ?${bloquear ? " FOR UPDATE" : ""}`,
@@ -387,4 +394,4 @@ async function contarAgendadasPorDia(idInmobiliaria, desde, hasta) {
   return new Map(filas.map((fila) => [fila.dia, Number(fila.total)]))
 }
 
-module.exports = { listar, listarClientes, crearCliente, buscarPorId, programar, modificar, cancelar, agenteDelUsuario, agendaDelDia, contarAgendadasPorDia }
+module.exports = { listar, listarPeriodo, listarClientes, crearCliente, buscarPorId, programar, modificar, cancelar, agenteDelUsuario, agendaDelDia, contarAgendadasPorDia }
