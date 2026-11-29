@@ -10,7 +10,7 @@ async function catalogos(usuario) {
     db.execute(`SELECT a.id, CONCAT(p.nombre, ' ', p.apellido) AS nombre
       FROM agentes a INNER JOIN personas p ON p.id = a.idPersona AND p.idInmobiliaria = a.idInmobiliaria
       WHERE a.idInmobiliaria = ? ORDER BY p.apellido, p.nombre`, [usuario.idInmobi]),
-    db.execute(`SELECT pr.id, CONCAT(p.nombre, ' ', p.apellido) AS nombre
+    db.execute(`SELECT pr.id, pr.idPersona, CONCAT(p.nombre, ' ', p.apellido) AS nombre
       FROM propietarios pr INNER JOIN personas p ON p.id = pr.idPersona AND p.idInmobiliaria = pr.idInmobiliaria
       WHERE pr.idInmobiliaria = ? ORDER BY p.apellido, p.nombre`, [usuario.idInmobi]),
     db.execute("SELECT id, nombre FROM servicios ORDER BY id"),

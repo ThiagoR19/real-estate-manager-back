@@ -1,6 +1,6 @@
 const db = require("../../db/conexion")
 const documentos = require("../documentos/documentos.service")
-const { fechaLocal } = require("../../utils/fechas")
+const { fechaLocal, sumarDias } = require("../../utils/fechas")
 const { SUPERADMIN, ADMIN, AGENTE, PROPIETARIO, INQUILINO } = require("../../config/roles")
 const { guardar } = require("../notificaciones/notificaciones.service")
 const { reglasDeContrato } = require("./contratos.schema")
@@ -388,7 +388,7 @@ async function idsDeCatalogo(conexion) {
 
 async function haySolapamiento(conexion, idInmobiliaria, idPropiedad, inicio, fin, excluir = null) {
   const [filas] = await conexion.execute(
-    `SELECT c.id
+    `SELECT c.id, c.fechaFin, c.fechaRescision
      FROM contratos c
      INNER JOIN tiposContratos tc ON tc.id = c.idTipoContrato
      INNER JOIN estadosContratos ec ON ec.id = c.idEstadoContrato
@@ -399,11 +399,44 @@ async function haySolapamiento(conexion, idInmobiliaria, idPropiedad, inicio, fi
        AND c.id <> ?
        AND c.fechaInicio <= ?
        AND (${FIN_EFECTIVO} IS NULL OR ${FIN_EFECTIVO} >= ?)
+       AND (c.fechaRescision IS NULL OR c.fechaRescision > ?)
      LIMIT 1
      FOR UPDATE`,
-    [idInmobiliaria, idPropiedad, ...ESTADOS_SIN_VIGENCIA, excluir ?? 0, fin, inicio]
+    [idInmobiliaria, idPropiedad, ...ESTADOS_SIN_VIGENCIA, excluir ?? 0, fin, inicio, inicio]
   )
-  return filas.length > 0
+  return filas[0] ?? null
+}
+
+function conflictoDeSolapamiento(choque) {
+  const rescision = comoFecha(choque.fechaRescision)
+  const fin = comoFecha(choque.fechaFin)
+  const fecha = (dia) => dia.split("-").reverse().join("/")
+  const desde = rescision ?? (fin ? sumarDias(fin, 1) : null)
+  return {
+    error: "CONFLICTO",
+    mensaje: `La propiedad ya tiene un alquiler en ese período: el contrato #${choque.id}${rescision ? ` está rescindido desde el ${fecha(rescision)}` : fin ? ` dura hasta el ${fecha(fin)}` : " no tiene fecha de fin"}.${desde ? ` El nuevo contrato puede empezar desde el ${fecha(desde)}.` : ""}`,
+  }
+}
+
+const INQUILINOS_DEL_CONTRATO = `
+  SELECT cp.idPersona FROM contratosPersonas cp
+  INNER JOIN tiposParticipacion tp ON tp.id = cp.idTipoParticipacion AND tp.nombre = 'Inquilino'
+  WHERE cp.idContrato = ? AND cp.idInmobiliaria = ?`
+
+async function asignarInquilinos(conexion, idInmobiliaria, idContrato, idPropiedad) {
+  await conexion.execute(
+    `UPDATE inquilinos SET idPropiedad = ?
+     WHERE idInmobiliaria = ? AND idPersona IN (SELECT idPersona FROM (${INQUILINOS_DEL_CONTRATO}) participantes)`,
+    [idPropiedad, idInmobiliaria, idContrato, idInmobiliaria]
+  )
+}
+
+async function liberarInquilinos(conexion, idInmobiliaria, idContrato, idPropiedad) {
+  await conexion.execute(
+    `UPDATE inquilinos SET idPropiedad = NULL
+     WHERE idInmobiliaria = ? AND idPropiedad = ? AND idPersona IN (SELECT idPersona FROM (${INQUILINOS_DEL_CONTRATO}) participantes)`,
+    [idInmobiliaria, idPropiedad, idContrato, idInmobiliaria]
+  )
 }
 
 async function insertarContrato(conexion, usuario, catalogo, datos) {
@@ -426,6 +459,9 @@ async function insertarContrato(conexion, usuario, catalogo, datos) {
       `INSERT INTO contratosPersonas (idInmobiliaria, idContrato, idPersona, idTipoParticipacion) VALUES (?, ?, ?, ?)`,
       [usuario.idInmobi, resultado.insertId, participante.idPersona, catalogo.roles[participante.rol]]
     )
+  }
+  if (datos.tipo === "Alquiler" && datos.estado === "Vigente") {
+    await asignarInquilinos(conexion, usuario.idInmobi, resultado.insertId, datos.idPropiedad)
   }
   return resultado.insertId
 }
@@ -497,10 +533,11 @@ async function crear(usuario, cuerpo) {
       return { error: "DATOS_INVALIDOS", detalles: problemas }
     }
 
-    if (cuerpo.tipo === "Alquiler" && cuerpo.estado === "Vigente" &&
-      await haySolapamiento(conexion, usuario.idInmobi, cuerpo.idPropiedad, cuerpo.fechaInicio, cuerpo.fechaFin)) {
+    const choque = cuerpo.tipo === "Alquiler" && cuerpo.estado === "Vigente" &&
+      await haySolapamiento(conexion, usuario.idInmobi, cuerpo.idPropiedad, cuerpo.fechaInicio, cuerpo.fechaFin)
+    if (choque) {
       await conexion.rollback()
-      return { error: "CONFLICTO", mensaje: "La propiedad ya tiene un alquiler en ese período" }
+      return conflictoDeSolapamiento(choque)
     }
 
     const catalogo = await idsDeCatalogo(conexion)
@@ -552,10 +589,11 @@ async function modificar(usuario, id, cambios) {
       return { error: "DATOS_INVALIDOS", detalles: problemas }
     }
 
-    if (actual.tipo === "Alquiler" && resultante.estado === "Vigente" &&
-      await haySolapamiento(conexion, usuario.idInmobi, actual.idPropiedad, resultante.fechaInicio, resultante.fechaRescision && resultante.fechaRescision < resultante.fechaFin ? resultante.fechaRescision : resultante.fechaFin, id)) {
+    const choque = actual.tipo === "Alquiler" && resultante.estado === "Vigente" &&
+      await haySolapamiento(conexion, usuario.idInmobi, actual.idPropiedad, resultante.fechaInicio, resultante.fechaRescision && resultante.fechaRescision < resultante.fechaFin ? resultante.fechaRescision : resultante.fechaFin, id)
+    if (choque) {
       await conexion.rollback()
-      return { error: "CONFLICTO", mensaje: "La propiedad ya tiene un alquiler en ese período" }
+      return conflictoDeSolapamiento(choque)
     }
 
     const campos = CAMPOS_CONTRATO.filter((campo) => campo in cambios)
@@ -573,6 +611,7 @@ async function modificar(usuario, id, cambios) {
     )
     if (cambios.estado === "Vigente") {
       await marcarPropiedadContratada(conexion, usuario.idInmobi, actual.idPropiedad, actual.tipo)
+      if (actual.tipo === "Alquiler") await asignarInquilinos(conexion, usuario.idInmobi, id, actual.idPropiedad)
     }
     if (cambios.estado && cambios.estado !== actual.estado) {
       await avisarContrato(conexion, usuario, id, actual.idPropiedad, "Cambió el estado del contrato", cambios.estado)
@@ -638,9 +677,10 @@ async function renovar(usuario, id, cuerpo) {
       await conexion.rollback()
       return { error: "DATOS_INVALIDOS", detalles: problemas }
     }
-    if (datos.estado === "Vigente" && await haySolapamiento(conexion, usuario.idInmobi, datos.idPropiedad, datos.fechaInicio, datos.fechaFin, anterior.id)) {
+    const choque = datos.estado === "Vigente" && await haySolapamiento(conexion, usuario.idInmobi, datos.idPropiedad, datos.fechaInicio, datos.fechaFin, anterior.id)
+    if (choque) {
       await conexion.rollback()
-      return { error: "CONFLICTO", mensaje: "La propiedad ya tiene un alquiler en ese período" }
+      return conflictoDeSolapamiento(choque)
     }
 
     const participantes = await participantesDe(usuario.idInmobi, [anterior.id], conexion)
@@ -690,6 +730,7 @@ async function rescindir(usuario, id, { fechaRescision, motivo }) {
       `UPDATE contratos SET idEstadoContrato = ?, fechaRescision = ?, motivoRescision = ? WHERE id = ? AND idInmobiliaria = ?`,
       [catalogo.estados.Rescindido, fechaRescision, motivo, id, usuario.idInmobi]
     )
+    await liberarInquilinos(conexion, usuario.idInmobi, id, actual.idPropiedad)
     await avisarContrato(conexion, usuario, id, actual.idPropiedad, "Contrato rescindido", "Rescindido")
     await conexion.commit()
     return { contrato: await buscarPorId(usuario, id) }
