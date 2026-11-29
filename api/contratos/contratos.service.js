@@ -210,7 +210,7 @@ async function inquilinosVigentes(idInmobiliaria, idsPropiedades, dia, conexion 
     .map(({ fechaAnulacion, ...fila }) => fila)
 }
 
-async function alquilerVigenteDe(idInmobiliaria, idPersona, dia) {
+async function alquileresVigentesDe(idInmobiliaria, idPersona, dia) {
   const [filas] = await db.execute(
     `SELECT
        c.id,
@@ -246,17 +246,14 @@ async function alquilerVigenteDe(idInmobiliaria, idPersona, dia) {
     [idInmobiliaria, idPersona, ...ESTADOS_SIN_VIGENCIA, dia, dia]
   )
 
-  const vigente = filas.find((fila) => !fila.fechaAnulacion || fechaLocal(fila.fechaAnulacion) > dia)
-  if (!vigente) {
-    return null
-  }
-  const { fechaAnulacion, ...contrato } = vigente
-  return {
-    ...contrato,
-    fechaInicio: comoFecha(contrato.fechaInicio),
-    fechaFin: comoFecha(contrato.fechaFin),
-    montoAcordado: Number(contrato.montoAcordado),
-  }
+  return filas
+    .filter((fila) => !fila.fechaAnulacion || fechaLocal(fila.fechaAnulacion) > dia)
+    .map(({ fechaAnulacion, ...contrato }) => ({
+      ...contrato,
+      fechaInicio: comoFecha(contrato.fechaInicio),
+      fechaFin: comoFecha(contrato.fechaFin),
+      montoAcordado: Number(contrato.montoAcordado),
+    }))
 }
 
 function alcance(usuario) {
@@ -769,7 +766,7 @@ module.exports = {
   contarFirmados,
   contarPorAgente,
   inquilinosVigentes,
-  alquilerVigenteDe,
+  alquileresVigentesDe,
   listar,
   buscarPorId,
   crear,

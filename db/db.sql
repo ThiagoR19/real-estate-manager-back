@@ -111,6 +111,7 @@ CREATE TABLE IF NOT EXISTS `conceptosPago` (
     `tenantClave` INT GENERATED ALWAYS AS (COALESCE(`idInmobiliaria`, 0)) STORED,
     `nombre` VARCHAR(255) NOT NULL,
     `descripcion` VARCHAR(255) NULL,
+    `temporal` BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_ConceptosPago_tenant_id` (`id`, `tenantClave`),
     UNIQUE KEY `uq_ConceptosPago_1` (`tenantClave`, `nombre`),

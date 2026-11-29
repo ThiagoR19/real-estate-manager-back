@@ -124,6 +124,7 @@ async function conceptosDeCobro(idInmobiliaria, idCobro, conexion = db) {
     `SELECT
        cc.idConcepto,
        cp.nombre,
+       cp.temporal,
        cc.monto
      FROM cobrosConceptos cc
      INNER JOIN conceptosPago cp
@@ -133,7 +134,7 @@ async function conceptosDeCobro(idInmobiliaria, idCobro, conexion = db) {
      ORDER BY cc.monto < 0, cp.nombre`,
     [idInmobiliaria, idCobro]
   )
-  return filas.map((fila) => ({ ...fila, monto: Number(fila.monto) }))
+  return filas.map((fila) => ({ ...fila, temporal: Boolean(fila.temporal), monto: Number(fila.monto) }))
 }
 
 async function listarPropietarios(usuario, busqueda) {
@@ -252,7 +253,7 @@ async function preparar(usuario, { idContrato, idPropietario, periodo }) {
       periodo,
       pago,
       cobro,
-      conceptos: catalogo.map((concepto) => ({
+      conceptos: pagos.conTemporales(catalogo, pago?.conceptos ?? [], cobro?.conceptos ?? []).map((concepto) => ({
         ...concepto,
         montoPago: montosPago.get(concepto.id) ?? 0,
         activoAnterior: montosAnteriores.has(concepto.id),

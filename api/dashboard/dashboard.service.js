@@ -245,23 +245,19 @@ async function resumenInquilino(usuario) {
     notificaciones.listarNoLeidas(usuario.id, idInmobiliaria, LIMITE_REPORTES),
     inquilinos.personaDelUsuario(usuario.id, idInmobiliaria),
   ])
-  const contrato = idPersona ? await contratos.alquilerVigenteDe(idInmobiliaria, idPersona, hoy) : null
-
-  if (!contrato) {
-    return { fecha: hoy, notificaciones: avisos, alquiler: null, pagos: null, reportes: { total: 0, items: [] } }
-  }
+  const vigentes = idPersona ? await contratos.alquileresVigentesDe(idInmobiliaria, idPersona, hoy) : []
 
   const { inicio } = rangoDelDia(mesDe(hoy).siguiente)
-  const [resumenPagos, reportesSinRevisar] = await Promise.all([
-    pagos.resumenDeContrato(idInmobiliaria, contrato.id, inicio),
-    reportes.listarDePropiedades(idInmobiliaria, [contrato.idPropiedad], LIMITE_REPORTES, { soloSinResolver: true }),
+  const idsPropiedades = [...new Set(vigentes.map((contrato) => contrato.idPropiedad))]
+  const [resumenesPagos, reportesSinRevisar] = await Promise.all([
+    Promise.all(vigentes.map((contrato) => pagos.resumenDeContrato(idInmobiliaria, contrato.id, inicio))),
+    reportes.listarDePropiedades(idInmobiliaria, idsPropiedades, LIMITE_REPORTES, { soloSinResolver: true }),
   ])
 
   return {
     fecha: hoy,
     notificaciones: avisos,
-    alquiler: estadoDelAlquiler(contrato, hoy),
-    pagos: resumenPagos,
+    alquileres: vigentes.map((contrato, indice) => ({ ...estadoDelAlquiler(contrato, hoy), pagos: resumenesPagos[indice] })),
     reportes: reportesSinRevisar,
   }
 }

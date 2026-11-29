@@ -108,6 +108,28 @@ function condiciones(inmobiliaria, busqueda, { idPropiedad, estado, contrato, ve
   return { filtros: filtros.join(" AND "), parametros }
 }
 
+async function incluirContratos(inquilinos, inmobiliaria, conexion = db) {
+  const personas = [...new Set(inquilinos.map((inquilino) => inquilino.idPersona))]
+  if (!personas.length) return inquilinos
+  const [filas] = await conexion.execute(
+    `SELECT cp.idPersona, c.id, ec.nombre AS estado, pr.nombre AS propiedad, c.fechaInicio, c.fechaFin
+     FROM contratosPersonas cp
+     INNER JOIN tiposParticipacion tp ON tp.id = cp.idTipoParticipacion AND tp.nombre = 'Inquilino'
+     INNER JOIN contratos c ON c.id = cp.idContrato AND c.idInmobiliaria = cp.idInmobiliaria
+     INNER JOIN estadosContratos ec ON ec.id = c.idEstadoContrato
+     INNER JOIN propiedades pr ON pr.id = c.idPropiedad AND pr.idInmobiliaria = c.idInmobiliaria
+     WHERE cp.idInmobiliaria = ? AND cp.idPersona IN (${personas.map(() => "?").join(", ")})
+     ORDER BY (ec.nombre = 'Vigente') DESC, c.fechaInicio DESC, c.id DESC`,
+    [inmobiliaria, ...personas]
+  )
+  return inquilinos.map((inquilino) => ({
+    ...inquilino,
+    contratos: filas
+      .filter((fila) => fila.idPersona === inquilino.idPersona)
+      .map(({ idPersona, ...contrato }) => contrato),
+  }))
+}
+
 async function buscarInquilino(id, inmobiliaria, conexion = db) {
   const filtro = condiciones(inmobiliaria)
   const [filas] = await conexion.execute(
@@ -141,7 +163,7 @@ async function listar(usuario, query = {}) {
 
   const total = Number(conteo[0][0].total)
   return {
-    items: filas[0].map(incluirFotoPerfil),
+    items: (await incluirContratos(filas[0], usuario.idInmobi)).map(incluirFotoPerfil),
     paginacion: {
       pagina,
       limite,
@@ -166,7 +188,10 @@ async function propiedadesConInquilinos(usuario) {
 }
 
 async function buscarPorId(usuario, id) {
-  return buscarInquilino(id, usuario.idInmobi)
+  const inquilino = await buscarInquilino(id, usuario.idInmobi)
+  if (!inquilino) return null
+  const [conContratos] = await incluirContratos([inquilino], usuario.idInmobi)
+  return conContratos
 }
 
 async function crear(usuario, cuerpo = {}) {

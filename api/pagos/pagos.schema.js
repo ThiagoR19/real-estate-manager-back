@@ -49,6 +49,7 @@ const rechazarPagoSchema = motivoPagoSchema.extend({ idComprobante: comprobanteE
 const crearConceptoSchema = z.object({
   nombre: z.string().trim().min(1).max(255),
   descripcion: z.preprocess(vacioANulo, z.string().trim().max(255).nullable().optional()),
+  temporal: z.boolean().optional(),
 }).strict()
 
 const idPagoSchema = z.object({ id }).strict()

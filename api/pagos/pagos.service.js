@@ -149,32 +149,53 @@ async function listarConceptos(idInmobiliaria, conexion = db) {
        cp.descripcion,
        cp.idInmobiliaria IS NULL AS global
      FROM conceptosPago cp
-     WHERE cp.idInmobiliaria IS NULL
-       OR cp.idInmobiliaria = ?
+     WHERE (cp.idInmobiliaria IS NULL OR cp.idInmobiliaria = ?)
+       AND cp.temporal = FALSE
      ORDER BY cp.idInmobiliaria IS NOT NULL, cp.nombre`,
     [idInmobiliaria]
   )
   return filas.map((fila) => ({ ...fila, global: Boolean(fila.global) }))
 }
 
-async function crearConcepto(usuario, { nombre, descripcion }) {
+// Un concepto temporal no aparece en el catálogo: solo se ve en los pagos y cobros que lo usan.
+async function crearConcepto(usuario, { nombre, descripcion, temporal = false }) {
   const [existentes] = await db.execute(
-    `SELECT cp.id
+    `SELECT cp.id, cp.nombre, cp.descripcion, cp.idInmobiliaria IS NULL AS global, cp.temporal
      FROM conceptosPago cp
      WHERE cp.nombre = ?
        AND (cp.idInmobiliaria IS NULL OR cp.idInmobiliaria = ?)
      LIMIT 1`,
     [nombre, usuario.idInmobi]
   )
-  if (existentes.length) {
-    return { error: "CONFLICTO", mensaje: "Ya existe un concepto con ese nombre" }
+  const existente = existentes[0]
+  if (existente) {
+    const concepto = { ...existente, global: Boolean(existente.global), temporal: Boolean(existente.temporal) }
+    if (temporal) return { concepto }
+    if (!concepto.temporal) return { error: "CONFLICTO", mensaje: "Ya existe un concepto con ese nombre" }
+    await db.execute(
+      `UPDATE conceptosPago SET temporal = FALSE WHERE id = ? AND idInmobiliaria = ?`,
+      [concepto.id, usuario.idInmobi]
+    )
+    return { concepto: { ...concepto, temporal: false } }
   }
 
   const [resultado] = await db.execute(
-    `INSERT INTO conceptosPago (idInmobiliaria, nombre, descripcion) VALUES (?, ?, ?)`,
-    [usuario.idInmobi, nombre, descripcion ?? null]
+    `INSERT INTO conceptosPago (idInmobiliaria, nombre, descripcion, temporal) VALUES (?, ?, ?, ?)`,
+    [usuario.idInmobi, nombre, descripcion ?? null, temporal]
   )
-  return { concepto: { id: resultado.insertId, nombre, descripcion: descripcion ?? null, global: false } }
+  return { concepto: { id: resultado.insertId, nombre, descripcion: descripcion ?? null, global: false, temporal } }
+}
+
+// El catálogo más los temporales que ya usan las líneas de este pago o cobro.
+function conTemporales(catalogo, ...lineas) {
+  const ids = new Set(catalogo.map((concepto) => concepto.id))
+  const temporales = new Map()
+  for (const linea of lineas.flat()) {
+    if (linea.temporal && !ids.has(linea.idConcepto)) {
+      temporales.set(linea.idConcepto, { id: linea.idConcepto, nombre: linea.nombre, descripcion: null, global: false, temporal: true })
+    }
+  }
+  return [...catalogo.map((concepto) => ({ ...concepto, temporal: false })), ...temporales.values()]
 }
 
 async function validarConceptos(conexion, idInmobiliaria, lista) {
@@ -389,6 +410,7 @@ async function conceptosDePago(idInmobiliaria, idPago, conexion = db) {
     `SELECT
        pc.idConcepto,
        cp.nombre,
+       cp.temporal,
        pc.monto
      FROM pagosConceptos pc
      INNER JOIN conceptosPago cp
@@ -398,7 +420,7 @@ async function conceptosDePago(idInmobiliaria, idPago, conexion = db) {
      ORDER BY cp.nombre`,
     [idInmobiliaria, idPago]
   )
-  return filas.map((fila) => ({ ...fila, monto: Number(fila.monto) }))
+  return filas.map((fila) => ({ ...fila, temporal: Boolean(fila.temporal), monto: Number(fila.monto) }))
 }
 
 async function comprobantesDePago(idInmobiliaria, idPago, conexion = db) {
@@ -511,7 +533,7 @@ async function preparar(usuario, { idContrato, periodo }) {
       contrato,
       periodo,
       pago,
-      conceptos: catalogo.map((concepto) => ({
+      conceptos: conTemporales(catalogo, pago?.conceptos ?? []).map((concepto) => ({
         ...concepto,
         activoAnterior: montos.has(concepto.id),
         montoAnterior: montos.get(concepto.id) ?? 0,
@@ -1042,6 +1064,7 @@ module.exports = {
   personaDe,
   listarConceptos,
   crearConcepto,
+  conTemporales,
   validarConceptos,
   personasConAlquiler,
   listarInquilinos,
