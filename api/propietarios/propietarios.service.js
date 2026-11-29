@@ -26,7 +26,17 @@ const SELECT_PROPIETARIO = `
     p.dni,
     p.telefono,
     p.direccion,
-    p.fotoPerfil
+    p.fotoPerfil,
+    (SELECT pro.nombre
+     FROM propiedadesPersonas pp
+     INNER JOIN tiposParticipacion tp ON tp.id = pp.idTipoParticipacion AND tp.nombre = 'Propietario'
+     INNER JOIN propiedades pro ON pro.id = pp.idPropiedad AND pro.idInmobiliaria = pp.idInmobiliaria
+     WHERE pp.idPersona = pr.idPersona AND pp.idInmobiliaria = pr.idInmobiliaria
+     ORDER BY pp.id LIMIT 1) AS propiedad,
+    (SELECT COUNT(*)
+     FROM propiedadesPersonas pp
+     INNER JOIN tiposParticipacion tp ON tp.id = pp.idTipoParticipacion AND tp.nombre = 'Propietario'
+     WHERE pp.idPersona = pr.idPersona AND pp.idInmobiliaria = pr.idInmobiliaria) AS cantidadPropiedades
   FROM propietarios pr
   INNER JOIN personas p
     ON p.id = pr.idPersona
