@@ -20,7 +20,8 @@ test("el login encuentra la cuenta correcta entre inmobiliarias con el mismo usu
   t.mock.method(db, "execute", async (sql) => sql.includes("FROM usuarios u") ? [cuentas] : [{ affectedRows: 1 }])
 
   const resultado = await login({ usuario: "compartido", password: "ClaveB123" })
-  assert.equal(resultado.usuario.id, 22)
+  assert.deepEqual(resultado.usuario, { id: 22, usuario: "compartido", nombre: "Bea", apellido: "B", rol: 3 })
+  assert.equal(jwt.verify(resultado.token, jwtSecret).idInmobi, 2)
   await assert.rejects(login({ usuario: "compartido", password: "incorrecta" }), { codigo: "CREDENCIALES_INVALIDAS" })
   await assert.rejects(login({ usuario: "compartido", password: "ClaveA123", idUsuario: 22 }), { codigo: "CREDENCIALES_INVALIDAS" })
 
@@ -55,7 +56,7 @@ test("el registro comprueba duplicados solo dentro de la inmobiliaria", async (t
   const verificacion = jwt.sign({ tipo: "VerificacionDni", idUsuario: 11, tokenHash: "hash-token" }, jwtSecret)
   const resultado = await registrar({ verificacion, usuario: "compartido", password: "ClaveA123" })
   assert.deepEqual(parametrosDuplicado, ["compartido", 1, 11])
-  assert.equal(resultado.usuario.id, 11)
+  assert.deepEqual(resultado.usuario, { id: 11, usuario: "compartido", nombre: "Ana", apellido: "A", rol: 3 })
 })
 
 test("el middleware invalida tokens de cuentas borradas o con rol o inmobiliaria cambiados", async (t) => {

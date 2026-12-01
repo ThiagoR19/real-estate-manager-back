@@ -9,7 +9,7 @@ for (const variable of ["DB_HOST", "DB_USER", "DB_NAME", "TOKEN_SECRET", "FRONT_
 
 const db = require("../db/conexion")
 const agentes = require("../api/agentes/agentes.service")
-const { falloError } = require("../utils/res")
+const { responderError } = require("../utils/res")
 
 const datos = {
   nombre: "Ana",
@@ -97,10 +97,11 @@ test("un choque de índice por una creación simultánea identifica DNI o correo
         status(codigo) { this.codigo = codigo; return this },
         json(cuerpo) { this.cuerpo = cuerpo; return this },
       }
-      falloError(res, {
+      const error = {
         code: "ER_DUP_ENTRY",
         sqlMessage: `Duplicate entry 'valor' for key 'personas.${indice}'`,
-      })
+      }
+      responderError(error, {}, res, assert.fail)
       assert.equal(res.codigo, 409)
       assert.equal(res.cuerpo.error.mensaje, mensaje)
     }

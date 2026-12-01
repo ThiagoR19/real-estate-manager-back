@@ -5,7 +5,7 @@ for (const variable of ["DB_HOST", "DB_USER", "DB_NAME", "TOKEN_SECRET", "FRONT_
   process.env[variable] ||= "test"
 }
 
-const { fallo, falloError, problema, ERRORES } = require("../utils/res")
+const { fallo, responderError, problema, ERRORES } = require("../utils/res")
 
 function respuesta() {
   return {
@@ -29,7 +29,7 @@ test("el manejador central conserva el mensaje y los detalles de validación", (
   const res = respuesta()
   const error = problema("DATOS_INVALIDOS", "El archivo no es válido")
   error.detalles = [{ campo: "archivo", problema: "Formato no admitido" }]
-  falloError(res, error)
+  responderError(error, {}, res, assert.fail)
   assert.equal(res.code, 400)
   assert.deepEqual(res.body.error, {
     codigo: "DATOS_INVALIDOS", mensaje: error.message, detalles: error.detalles,
@@ -82,7 +82,8 @@ test("los errores de datos y referencias usan códigos HTTP de cliente", () => {
       ["ER_TRUNCATED_WRONG_VALUE", 400, "DATOS_INVALIDOS"],
     ]) {
       const res = respuesta()
-      falloError(res, Object.assign(new Error("fallo de base"), { code }))
+      const error = Object.assign(new Error("fallo de base"), { code })
+      responderError(error, {}, res, assert.fail)
       assert.equal(res.code, http, code)
       assert.equal(res.body.error.codigo, codigo, code)
     }

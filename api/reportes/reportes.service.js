@@ -2,7 +2,7 @@ const db = require("../../db/conexion")
 const { limpiar, guardarLote } = require("../../utils/adjuntos")
 const { problema } = require("../../utils/res")
 const { fechaLocal } = require("../../utils/fechas")
-const { ADMIN, PROPIETARIO, INQUILINO } = require("../../config/roles")
+const { ADMIN, AGENTE, PROPIETARIO, INQUILINO } = require("../../config/roles")
 const { guardar } = require("../notificaciones/notificaciones.service")
 const { inquilinosVigentes } = require("../contratos/contratos.service")
 
@@ -188,6 +188,21 @@ async function buscarPorId(usuario, id, conexion = db) {
   if (!filas.length) return null
   const [reporte] = await incluirImagenes(filas, conexion)
   return reporte
+}
+
+async function buscarImagen(usuario, nombre) {
+  if (usuario.idInmobi == null || ![ADMIN, AGENTE, PROPIETARIO, INQUILINO].includes(usuario.rol)) return
+
+  const filtro = condiciones(usuario)
+  const [imagenes] = await db.execute(
+    `SELECT ri.nombre
+     FROM reportesImagenes ri
+     INNER JOIN reportes r ON r.id = ri.idReporte AND r.idInmobiliaria = ri.idInmobiliaria
+     ${filtro.sql} AND ri.nombre = ?
+     LIMIT 1`,
+    [...filtro.parametros, nombre]
+  )
+  return imagenes[0]?.nombre
 }
 
 async function avisarReporte(conexion, usuario, reporte, anterior) {
@@ -768,4 +783,4 @@ async function eliminarDocumento(entidad, idArchivo) {
   await limpiar(versiones.map((version) => ({ destino: "documentos", nombre: version.rutaArchivo, privado: true })))
 }
 
-module.exports = { listar, catalogos, buscarPorId, crear, actualizar, eliminar, contarSinResolver, listarSinRevisar, listarDePropiedades , listarArchivos, cargarImagenes, modificarImagen, eliminarImagen, listarDocumentos, buscarDocumento, modificarDocumento, cargarDocumentos, eliminarDocumento}
+module.exports = { listar, catalogos, buscarPorId, crear, actualizar, eliminar, contarSinResolver, listarSinRevisar, listarDePropiedades , listarArchivos, buscarImagen, cargarImagenes, modificarImagen, eliminarImagen, listarDocumentos, buscarDocumento, modificarDocumento, cargarDocumentos, eliminarDocumento}

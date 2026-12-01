@@ -94,6 +94,11 @@ async function descargarDocumento(req, res, next) {
   } catch (error) { next(error) }
 }
 
+async function descargarImagen(req, res, next) {
+  const nombre = await service.buscarImagen(req.usuario, req.params.nombre)
+  return archivos.enviarImagen(res, next, "reportes", nombre)
+}
+
 async function eliminarDocumento(req, res, next) {
   const idArchivo = idArchivoSchema.parse(req.params.idArchivo)
   try {
@@ -102,4 +107,4 @@ async function eliminarDocumento(req, res, next) {
   } catch (error) { return error.codigo ? fallo(res, error.codigo, { mensaje: error.message, detalles: error.detalles }) : next(error) }
 }
 
-module.exports = { listar, catalogos, obtenerPorId, crear, actualizar, eliminar , listarArchivos, cargarImagenes, modificarImagen, eliminarImagen, cargarDocumentos, modificarDocumento, descargarDocumento, eliminarDocumento}
+module.exports = { listar, catalogos, obtenerPorId, crear, actualizar, eliminar , listarArchivos, cargarImagenes, descargarImagen, modificarImagen, eliminarImagen, cargarDocumentos, modificarDocumento, descargarDocumento, eliminarDocumento}

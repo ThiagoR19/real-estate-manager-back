@@ -110,4 +110,9 @@ async function quitarFoto(req, res, next) {
   }
 }
 
-module.exports = { obtener, actualizar, cambiarContrasena, cambiarFoto, quitarFoto }
+async function descargarFoto(req, res, next) {
+  const nombre = await service.buscarFoto(req.usuario, req.params.nombre)
+  return archivos.enviarImagen(res, next, service.CARPETA_FOTOS, nombre)
+}
+
+module.exports = { obtener, actualizar, cambiarContrasena, cambiarFoto, quitarFoto, descargarFoto }

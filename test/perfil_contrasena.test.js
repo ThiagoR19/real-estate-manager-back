@@ -4,6 +4,7 @@ const crypto = require("node:crypto")
 const { OAuth2Client } = require("google-auth-library")
 const bcrypt = require("bcrypt")
 const db = require("../db/conexion")
+const { INQUILINO, PROPIETARIO } = require("../config/roles")
 const { cambiarContrasena } = require("../api/perfil/perfil.service")
 const { cambiarContrasenaSchema } = require("../api/perfil/perfil.schema")
 const { login, loginGoogle } = require("../api/auth/auth.service")
@@ -23,8 +24,8 @@ test("una cuenta Google crea una contraseña y luego ingresa con ambos métodos"
       return [{ affectedRows: 1 }]
     }
     if (sql.includes("WHERE u.googleSub = ?")) {
-      assert.deepEqual(parametros, [cuenta.googleSub])
-      return [[usuario()]]
+      assert.deepEqual(parametros, [INQUILINO, PROPIETARIO, cuenta.googleSub])
+      return [[{ ...usuario(), desactivada: 0 }]]
     }
     if (sql.includes("FROM usuarios u")) return [[usuario()]]
     if (sql.includes("UPDATE usuarios SET ultimoAcceso")) return [{ affectedRows: 1 }]
@@ -59,5 +60,6 @@ test("una cuenta Google crea una contraseña y luego ingresa con ambos métodos"
   })).toString("base64url")
   const datos = `${encabezado}.${cuerpo}`
   const credential = `${datos}.${crypto.sign("RSA-SHA256", Buffer.from(datos), privateKey).toString("base64url")}`
-  assert.equal((await loginGoogle({ credential })).usuario.id, 11)
+  const sesionGoogle = await loginGoogle({ credential })
+  assert.deepEqual(sesionGoogle.usuario, { id: 11, usuario: "ana", nombre: "Ana", apellido: "A", rol: 3 })
 })

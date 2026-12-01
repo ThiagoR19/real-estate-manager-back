@@ -15,6 +15,7 @@ function crearTokenS(nombre, apellido, idRol, idUsuario, idInmobi) {
   let token = jwt.sign(payload, TOKEN_SECRET, { expiresIn: "14d" })
   return token
 }
+
 function verificarToken(token) {
   try {
     return jwt.verify(token, TOKEN_SECRET)

@@ -10,6 +10,7 @@ const { verificarGoogle } = require("../../utils/google")
 const { avisarActivacion } = require("../notificaciones/notificaciones.cuentas")
 const { CONDICION_DESACTIVADA, PARAMETROS_DESACTIVADA } = require("../../utils/cuentaActiva")
 const { problema } = require("../../utils/res")
+const { verificarToken } = require("../../utils/token")
 
 const saltRounds = Number(process.env.SALT_ROUNDS) || 10
 const HASH_SIN_CUENTA = bcrypt.hashSync(crypto.randomBytes(16).toString("hex"), saltRounds)
@@ -74,9 +75,10 @@ async function verificarDni(codigo, dni) {
         [intentos, intentos, cuenta.idToken]
       )
       await conexion.commit()
-      return { error: "DATOS_INVALIDOS", mensaje: intentos >= 3
-        ? "Se agotaron los intentos de verificación. Pedí otro enlace a la inmobiliaria."
-        : `El DNI no coincide. Quedan ${3 - intentos} intentos.` }
+      return {
+        error: "DATOS_INVALIDOS",
+        mensaje: intentos >= 3 ? "Se agotaron los intentos de verificación. Pedí otro enlace a la inmobiliaria." : `El DNI no coincide. Quedan ${3 - intentos} intentos.`
+      }
     }
     await conexion.commit()
     return { verificacion: jwt.sign({ tipo: "VerificacionDni", idUsuario: cuenta.idUsuario, tokenHash: hashearToken(codigo) }, jwtSecret, { expiresIn: "15m" }) }
@@ -90,7 +92,7 @@ async function verificarDni(codigo, dni) {
 
 async function registrar({ verificacion, usuario, password }) {
   let comprobante
-  try { comprobante = jwt.verify(verificacion, jwtSecret) } catch {  }
+  try { comprobante = jwt.verify(verificacion, jwtSecret) } catch { (error) => { throw error } }
   if (comprobante?.tipo !== "VerificacionDni") {
     return { error: "INVITACION_INVALIDA", mensaje: "Verificá nuevamente tu DNI desde el enlace de invitación." }
   }
@@ -134,8 +136,13 @@ async function registrar({ verificacion, usuario, password }) {
     return {
       token: crearTokenS(cuenta.nombre, cuenta.apellido, cuenta.idRol, cuenta.idUsuario, cuenta.idInmobi),
       usuario: {
-        id: cuenta.idUsuario, usuario, nombre: cuenta.nombre,
-        apellido: cuenta.apellido, rol: cuenta.idRol, idInmobi: cuenta.idInmobi, estado: "ACTIVO",
+        id: cuenta.idUsuario,
+        usuario,
+        nombre: cuenta.nombre,
+        apellido: cuenta.apellido,
+        rol: cuenta.idRol,
+        idInmobi: cuenta.idInmobi,
+        estado: "ACTIVO",
       },
     }
   } catch (error) {
@@ -151,20 +158,24 @@ function sesion(cuenta) {
   return {
     token: crearTokenS(cuenta.nombre, cuenta.apellido, cuenta.idRol, cuenta.idUsuario, cuenta.idInmobi),
     usuario: {
-      id: cuenta.idUsuario, usuario: cuenta.usuario, nombre: cuenta.nombre,
-      apellido: cuenta.apellido, rol: cuenta.idRol, idInmobi: cuenta.idInmobi, estado: "ACTIVO",
+      id: cuenta.idUsuario,
+      usuario: cuenta.usuario,
+      nombre: cuenta.nombre,
+      apellido: cuenta.apellido,
+      rol: cuenta.idRol,
+      idInmobi: cuenta.idInmobi,
+      estado: "ACTIVO",
     },
   }
 }
 
 function baseUsuario(nombre) {
-  return (nombre || "usuario").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 230) || "usuario"
+  return (nombre || "usuario").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 230) || "usuario"
 }
 
 async function registrarGoogle({ verificacion, credential }) {
   let comprobante
-  try { comprobante = jwt.verify(verificacion, jwtSecret) } catch {  }
+  try { comprobante = jwt.verify(verificacion, jwtSecret) } catch { }
   if (comprobante?.tipo !== "VerificacionDni") {
     return { error: "INVITACION_INVALIDA", mensaje: "Verificá nuevamente tu DNI desde el enlace de invitación." }
   }
@@ -202,15 +213,22 @@ async function registrarGoogle({ verificacion, credential }) {
       return { error: "CONFLICTO", mensaje: "Esta cuenta de Google ya está vinculada en esta inmobiliaria" }
     }
     const base = baseUsuario(google.name || `${cuenta.nombre || ""}${cuenta.apellido || ""}`)
-    let usuario = base
-    for (let numero = 1; numero < 1000; numero++) {
+    let usuario
+    for (let numero = 1; numero <= 1000; numero++) {
+      const candidato = numero === 1 ? base : `${base}${numero}`
       const [ocupados] = await conexion.execute(
         "SELECT id FROM usuarios WHERE usuario = ? AND (idInmobiliaria <=> ?) LIMIT 1",
-        [usuario, cuenta.idInmobiliaria]
+        [candidato, cuenta.idInmobiliaria]
       )
-      if (!ocupados.length) break
-      usuario = `${base}${numero + 1}`
+      if (ocupados.length) continue
+      usuario = candidato
+      break
     }
+    if (!usuario) {
+      await conexion.rollback()
+      return { error: "CONFLICTO", mensaje: "No se encontró un nombre de usuario disponible" }
+    }
+
     await conexion.execute(
       "UPDATE usuarios SET usuario = ?, googleSub = ?, passwordHash = NULL, fechaActivacion = CURRENT_TIMESTAMP WHERE id = ? AND fechaActivacion IS NULL",
       [usuario, google.sub, cuenta.idUsuario]
@@ -251,7 +269,6 @@ async function vincularGooglePorCorreo(google) {
     }
 
     for (const cuentas of porInmobiliaria.values()) {
-      // Si hay más de una cuenta con ese correo en la misma inmobiliaria, no es seguro elegir una.
       if (cuentas.length !== 1) continue
       const cuenta = cuentas[0]
       if (cuenta.googleSub === google.sub || cuenta.googleSub !== null) continue
@@ -309,18 +326,19 @@ async function login(cuerpo = {}) {
     await bcrypt.compare(String(cuerpo.password ?? ""), HASH_SIN_CUENTA)
     throw problema("CREDENCIALES_INVALIDAS")
   }
-  const coinciden = (await Promise.all(cuentas.map(async (cuenta) =>cuenta.passwordHash && await bcrypt.compare(cuerpo.password, cuenta.passwordHash) ? cuenta : null))).filter(Boolean)
+  const coinciden = (await Promise.all(cuentas.map(async (cuenta) => cuenta.passwordHash && await bcrypt.compare(cuerpo.password, cuenta.passwordHash) ? cuenta : null))).filter(Boolean)
 
   if (!coinciden.length) throw problema("CREDENCIALES_INVALIDAS")
-    
+
   if (coinciden.length > 1 && !cuerpo.idUsuario) {
-    return { cuentas: coinciden.map(({ idUsuario, inmobiliaria }) => ({
-      idUsuario, inmobiliaria: inmobiliaria || "Administración general",
-    })) }
+    return {
+      cuentas: coinciden.map(({ idUsuario, inmobiliaria }) => ({
+        idUsuario, inmobiliaria: inmobiliaria || "Administración general",
+      }))
+    }
   }
-  const cuenta = cuerpo.idUsuario
-    ? coinciden.find(({ idUsuario }) => idUsuario === cuerpo.idUsuario)
-    : coinciden[0]
+
+  const cuenta = cuerpo.idUsuario ? coinciden.find(({ idUsuario }) => idUsuario === cuerpo.idUsuario) : coinciden[0]
   if (!cuenta) throw problema("CREDENCIALES_INVALIDAS")
   if (cuenta.estado === "PENDIENTE_ACTIVACION") throw problema("CUENTA_NO_ACTIVADA")
   if (cuenta.estado !== "ACTIVO") throw problema("CUENTA_DESACTIVADA")
@@ -345,7 +363,7 @@ async function login(cuerpo = {}) {
 }
 
 async function logout(usuario, token) {
-  const datos = require("../../utils/token").verificarToken(token)
+  const datos = verificarToken(token)
   if (!datos || !datos.exp) throw problema("TOKEN_INVALIDO")
   const tokenHash = crypto.createHash("sha256").update(token).digest("hex")
   await db.execute("DELETE FROM sesionesRevocadas WHERE fechaExpiracion <= CURRENT_TIMESTAMP")

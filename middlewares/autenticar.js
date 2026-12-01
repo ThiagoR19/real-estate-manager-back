@@ -36,7 +36,6 @@ async function autenticar(req, res, next) {
   if (!header || !header.startsWith("Bearer ")) {
     return fallo(res, "TOKEN_FALTANTE")
   }
-
   const token = header.split(" ")[1]
   try {
     const usuario = await validarSesion(token)

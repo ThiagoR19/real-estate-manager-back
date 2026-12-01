@@ -2,8 +2,10 @@ const { randomUUID } = require("crypto")
 const path = require("path")
 const fs = require("fs/promises")
 const sharp = require("sharp")
+const { fallo } = require("./res")
 
 const FORMATOS_IMAGEN = ["jpeg", "png", "webp"]
+const CARPETAS_IMAGENES_PRIVADAS = new Set(["perfiles", "reportes"])
 
 const esPdf = (buffer) => buffer.subarray(0, 5).toString("latin1") === "%PDF-"
 
@@ -21,8 +23,8 @@ async function procesarImagen(buffer) {
   }
 }
 
-function rutaArchivo(destino, nombre, privado = false) {
-  const raiz = path.resolve(__dirname, privado ? "../storage" : "../uploads")
+function rutaEn(carpetaRaiz, destino, nombre) {
+  const raiz = path.resolve(__dirname, "..", carpetaRaiz)
   const carpeta = path.resolve(raiz, destino)
   if (!carpeta.startsWith(`${raiz}${path.sep}`) || !nombre || [".", ".."].includes(nombre) || path.basename(nombre) !== nombre || /[\\/:]/.test(nombre)) {
     throw new Error("Ruta de archivo inválida")
@@ -30,9 +32,35 @@ function rutaArchivo(destino, nombre, privado = false) {
   return path.join(carpeta, nombre)
 }
 
+function rutaArchivo(destino, nombre, privado = false) {
+  const carpetaRaiz = privado || CARPETAS_IMAGENES_PRIVADAS.has(destino) ? "storage" : "uploads"
+  return rutaEn(carpetaRaiz, destino, nombre)
+}
+
 async function eliminar(destino, nombre, privado = false) {
   if (!nombre) return
   await fs.rm(rutaArchivo(destino, nombre, privado), { force: true })
+  if (CARPETAS_IMAGENES_PRIVADAS.has(destino)) {
+    await fs.rm(rutaEn("uploads", destino, nombre), { force: true })
+  }
+}
+
+function enviarImagen(res, next, destino, nombre) {
+  const noEncontrado = () => fallo(res, "NO_ENCONTRADO")
+  if (!nombre) return noEncontrado()
+
+  const opciones = { headers: { "Cache-Control": "private, no-store" } }
+  function enviar(ruta, alNoEncontrar) {
+    return res.sendFile(ruta, opciones, (error) => {
+      if (!error) return
+      if (!res.headersSent && error.status === 404) return alNoEncontrar()
+      return next(error)
+    })
+  }
+
+  return enviar(rutaArchivo(destino, nombre, true), () =>
+    enviar(rutaEn("uploads", destino, nombre), noEncontrado)
+  )
 }
 
 async function archivos(archivo, destino, tipos = ["imagen"], { privado = false } = {}) {
@@ -48,7 +76,8 @@ async function archivos(archivo, destino, tipos = ["imagen"], { privado = false 
       return { codigo: "NO_FORMATO" }
     }
 
-    let contenido = null, extension, mimeType
+    let contenido = null
+    let extension, mimeType
 
     if (tipos.includes("pdf") && esPdf(archivo.data)) {
       contenido = archivo.data
@@ -79,4 +108,5 @@ async function archivos(archivo, destino, tipos = ["imagen"], { privado = false 
 
 module.exports = archivos
 module.exports.eliminar = eliminar
+module.exports.enviarImagen = enviarImagen
 module.exports.rutaArchivo = rutaArchivo
