@@ -56,8 +56,8 @@ const CARPETA_FOTOS = "perfiles"
 
 const camposEditables = (idRol) => CAMPOS_POR_ROL[idRol] || []
 
-async function obtener(idUsuario) {
-  const [filas] = await db.execute(SELECT_PERFIL, [idUsuario])
+async function obtener(idUsuario, conexion = db) {
+  const [filas] = await conexion.execute(SELECT_PERFIL, [idUsuario])
   if (!filas.length) {
     return null
   }
@@ -67,6 +67,22 @@ async function obtener(idUsuario) {
     urlFotoPerfil: perfil.fotoPerfil ? `/uploads/${CARPETA_FOTOS}/${perfil.fotoPerfil}` : null,
     camposEditables: camposEditables(perfil.idRol),
   }
+}
+
+async function buscarFoto(usuario, nombre) {
+  const [fotos] = await db.execute(
+    `SELECT p.fotoPerfil
+     FROM personas p
+     INNER JOIN usuarios u ON u.id = ?
+     WHERE p.fotoPerfil = ? AND (
+       (u.idPersona = p.id AND (u.idInmobiliaria <=> p.idInmobiliaria))
+       OR u.idRol = ?
+       OR (u.idRol IN (?, ?) AND p.idInmobiliaria = u.idInmobiliaria)
+     )
+     LIMIT 1`,
+    [usuario.id, nombre, SUPERADMIN, ADMIN, AGENTE]
+  )
+  return fotos[0]?.fotoPerfil
 }
 
 async function reemplazarFoto(idUsuario, nombre) {
@@ -89,8 +105,9 @@ async function reemplazarFoto(idUsuario, nombre) {
     }
 
     await conexion.execute(`UPDATE personas SET fotoPerfil = ? WHERE id = ?`, [nombre, filas[0].id])
+    const perfil = await obtener(idUsuario, conexion)
     await conexion.commit()
-    return { anterior: filas[0].fotoPerfil, perfil: await obtener(idUsuario) }
+    return { anterior: filas[0].fotoPerfil, perfil }
   } catch (error) {
     await conexion.rollback()
     throw error
@@ -162,4 +179,4 @@ async function cambiarContrasena(idUsuario, { actual, nueva }) {
   return {}
 }
 
-module.exports = { obtener, actualizar, cambiarContrasena, reemplazarFoto, CARPETA_FOTOS }
+module.exports = { obtener, actualizar, cambiarContrasena, reemplazarFoto, buscarFoto, CARPETA_FOTOS }

@@ -19,7 +19,6 @@ function hashearToken(codigo) {
 
 function crearEnlaceActivacion(codigo) {
   if (!frontURL || frontURL === "*") return null
-
   return `${frontURL.replace(/\/$/, "")}/activar?codigo=${encodeURIComponent(codigo)}`
 }
 

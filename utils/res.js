@@ -1,3 +1,5 @@
+const { ZodError } = require("zod")
+
 const ERRORES = {
   DATOS_INVALIDOS: { http: 400, mensaje: "Los datos enviados no son validos" },
   SIN_ARCHIVO: { http: 400, mensaje: "No se encontro un archivo" },
@@ -44,22 +46,48 @@ function fallo(res, codigo, { mensaje, detalles } = {}) {
   return res.status(definido.http).json({ status: definido.http >= 500 ? "error" : "fail", error })
 }
 
-function falloError(res, error) {
-
-  console.error("Error de API:", error.code || error.codigo || error.name, error.message)
-
-  if (Object.hasOwn(ERRORES, error.codigo)) {
-    const mensaje = error.message && error.message !== error.codigo ? error.message : undefined
-    return fallo(res, error.codigo, { mensaje, detalles: error.detalles })
+function responderError(error, req, res, next) {
+  if (res.headersSent) {
+    return next(error)
   }
 
-  switch (error.code) {
-    case "ER_DUP_ENTRY": {
+  if (error instanceof ZodError) {
+    const detalles = error.issues.map(({ path, message }) => ({
+      campo: path.length ? path.join(".") : "entrada",
+      problema: message,
+    }))
+    return fallo(res, "DATOS_INVALIDOS", { detalles })
+  }
+
+  switch (error.type) {
+    case "entity.parse.failed":
+      return fallo(res, "DATOS_INVALIDOS", {
+        mensaje: "El cuerpo de la petición no es un JSON válido",
+      })
+    case "entity.too.large":
+      return fallo(res, "CUERPO_MUY_GRANDE")
+  }
+
+  if (error instanceof URIError) {
+    return fallo(res, "DATOS_INVALIDOS", { mensaje: "La URL no es válida" })
+  }
+
+  const { code, codigo, message: mensajeOriginal, name } = error
+  console.error("Error de API:", code || codigo || name, mensajeOriginal)
+
+  if (Object.hasOwn(ERRORES, codigo)) {
+    const mensaje = mensajeOriginal === codigo ? undefined : mensajeOriginal
+    return fallo(res, codigo, { mensaje, detalles: error.detalles })
+  }
+
+  switch (code) {
+    case "ER_DUP_ENTRY":
       return fallo(res, "CONFLICTO", { mensaje: "Ya existe un registro con esos datos" })
-    }
     case "ER_NO_REFERENCED_ROW":
     case "ER_NO_REFERENCED_ROW_2":
-      return fallo(res, "NO_ENCONTRADO", { mensaje: "El recurso relacionado no existe o no pertenece a esta inmobiliaria" })
+      return fallo(res, "NO_ENCONTRADO", {
+        mensaje: "El recurso relacionado no existe o no pertenece a esta inmobiliaria",
+      })
     case "ER_ROW_IS_REFERENCED":
     case "ER_ROW_IS_REFERENCED_2":
       return fallo(res, "CONFLICTO", {
@@ -71,10 +99,12 @@ function falloError(res, error) {
     case "ER_CHECK_CONSTRAINT_VIOLATED":
     case "ER_TRUNCATED_WRONG_VALUE":
     case "ER_TRUNCATED_WRONG_VALUE_FOR_FIELD":
-      return fallo(res, "DATOS_INVALIDOS", { mensaje: "Falta un dato obligatorio o uno de los valores no es válido" })
+      return fallo(res, "DATOS_INVALIDOS", {
+        mensaje: "Falta un dato obligatorio o uno de los valores no es válido",
+      })
     default:
       return fallo(res, "ERROR_INTERNO")
   }
 }
 
-module.exports = { exito, fallo, falloError, problema, ERRORES }
+module.exports = { exito, fallo, responderError, problema, ERRORES }

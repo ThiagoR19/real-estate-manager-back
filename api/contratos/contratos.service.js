@@ -751,12 +751,12 @@ async function finalizarVencidos(hoy = fechaLocal(), conexion = db) {
   return resultado.affectedRows
 }
 
-const UNA_HORA = 60 * 60 * 1000
+const UN_DIA = 24 * 60 * 60 * 1000
 
 function programarFinalizacion() {
   const ejecutar = () => finalizarVencidos().catch((error) => console.error("No se pudieron finalizar los contratos vencidos", error))
   ejecutar()
-  setInterval(ejecutar, UNA_HORA).unref()
+  setInterval(ejecutar, UN_DIA).unref()
 }
 
 module.exports = {

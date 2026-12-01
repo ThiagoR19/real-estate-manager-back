@@ -32,8 +32,8 @@ db/db.sql                 Esquema para instalaciones nuevas
 middlewares/             Sesión, roles, CORS y carga de archivos
 utils/res.js              Respuestas JSON y catálogo de errores de la API
 sockets/                  Autenticación y eventos de tiempo real
-uploads/                  Imágenes servidas públicamente, excepto chats
-storage/documentos/       PDF descargados mediante rutas autenticadas
+uploads/                  Imágenes servidas públicamente desde carpetas explícitas
+storage/                  Archivos descargados mediante rutas autenticadas
 test/                     Pruebas con `node --test`
 ```
 
@@ -127,7 +127,7 @@ La verificación usa `OAuth2Client.verifyIdToken()` de `google-auth-library`, si
 
 ### Sesiones
 
-Un login correcto devuelve `data.token` y `data.usuario` dentro de la respuesta estándar. Las rutas protegidas reciben `Authorization: Bearer <token>`. Los JWT de sesión duran **14 días**; `POST /api/auth/logout` revoca el token vigente y los siguientes usos reciben `401`.
+Cuando el login o el registro crea una sesión, la respuesta estándar incluye `data.token` y `data.usuario`. Las rutas protegidas reciben `Authorization: Bearer <token>`. Los JWT de sesión duran **14 días**; `POST /api/auth/logout` revoca el token vigente y los siguientes usos reciben `401`.
 
 ```http
 POST /api/auth/login HTTP/1.1
@@ -141,7 +141,7 @@ Content-Type: application/json
   "status": "success",
   "data": {
     "token": "<jwt>",
-    "usuario": { "id": 1, "usuario": "usuario_activo", "rol": 2, "idInmobi": 1 }
+    "usuario": { "id": 1, "usuario": "usuario_activo", "nombre": "Ana", "apellido": "García", "rol": 2 }
   }
 }
 ```
@@ -172,7 +172,7 @@ Si la propiedad `42` no existe o está fuera del alcance del usuario, `GET /api/
 }
 ```
 
-Los servicios pueden lanzar `problema(codigo, mensaje)` para comunicar un error previsto. El middleware global convierte los errores de Zod en HTTP `400` con `DATOS_INVALIDOS` y un arreglo `error.detalles` con `campo` y `problema`. Para las demás excepciones, `falloError` registra el error en el servidor y traduce los casos conocidos de MySQL, como un duplicado a `409 CONFLICTO`. Ante una excepción inesperada, devuelve `500 ERROR_INTERNO` con un mensaje genérico. [Ver `server.js`](server.js).
+Los servicios pueden lanzar `problema(codigo, mensaje)` para comunicar un error previsto. El middleware global `responderError` convierte los errores de Zod en HTTP `400` con `DATOS_INVALIDOS` y un arreglo `error.detalles` con `campo` y `problema`. También traduce los casos conocidos de MySQL, como un duplicado a `409 CONFLICTO`. Ante una excepción inesperada, registra el error y devuelve `500 ERROR_INTERNO` con un mensaje genérico. [Ver `utils/res.js`](utils/res.js).
 
 ## Rutas de la API
 
@@ -215,7 +215,7 @@ En las rutas de archivos, `GET /` devuelve metadatos; `POST /imagenes` o `POST /
 - Imágenes JPEG, PNG o WebP: máximo **2 MiB cada una**, hasta **10 por solicitud**; foto de perfil: una. Se comprueba el contenido y se convierten a WebP de hasta 1600 × 1600 píxeles.
 - PDF: máximo **10 MiB cada uno**, hasta **5 por solicitud** al crear documentos y uno al añadir una versión. Se comprueba la cabecera.
 - En propiedades se puede enviar `titulo` al crear un único PDF. Los demás campos de texto ajenos al endpoint se rechazan.
-- Las imágenes se guardan en `uploads/` y se sirven desde `/uploads`. La ruta `/uploads/chats` está bloqueada. Los PDF se guardan en `storage/documentos` y se descargan solo mediante la API autenticada.
+- `/uploads/inmobiliarias`, `/uploads/logos` y `/uploads/propiedades` sirven imágenes públicas. Las fotos de perfil y de reportes nuevas se guardan en `storage/perfiles` y `storage/reportes`. Sus rutas `/uploads/perfiles` y `/uploads/reportes` requieren un token Bearer y autorización para el archivo, incluso para imágenes antiguas que aún están en `uploads`. Los adjuntos antiguos en `uploads/chats` quedan fuera de las rutas estáticas. Los PDF se guardan en `storage/documentos` y se descargan mediante la API autenticada.
 - Las cargas se confirman como lote; si falla la validación o la operación SQL, se eliminan los archivos nuevos. Al borrar una entidad se limpian sus referencias a adjuntos dentro de la transacción.
 
 Ejemplo desde el navegador:
@@ -232,7 +232,7 @@ const respuesta = await fetch(`/api/propiedades/${idPropiedad}/archivos/imagenes
 const resultado = await respuesta.json();
 ```
 
-No establecer `Content-Type` manualmente: el navegador genera el separador multipart. Los comprobantes de pagos y cobros usan el campo `comprobante` y un límite de **5 MiB**. La persistencia de `uploads/` y `storage/documentos/` debe mantenerse junto con la base de datos en copias de seguridad y despliegues.
+No establecer `Content-Type` manualmente: el navegador genera el separador multipart. Los comprobantes de pagos y cobros usan el campo `comprobante` y un límite de **5 MiB**. La persistencia de `uploads/` y `storage/` debe mantenerse junto con la base de datos en copias de seguridad y despliegues.
 
 ## Tiempo real
 
@@ -269,6 +269,6 @@ Las pruebas en `test/` usan `node --test` y cubren, entre otros, autenticación,
 | `409` al eliminar una entidad | Revisar relaciones activas; la respuesta puede indicar si hay propiedades, contratos, visitas u otros datos asociados. |
 | La landing recibe error de CORS | Igualar `FRONT_URL` con el origen exacto del frontend. |
 | Fallan consultas SQL tras actualizar código | Comparar la estructura de esa base con `db/db.sql`. |
-| Falta una imagen o un PDF después de restaurar | Restaurar `uploads/` y `storage/documentos/` junto con MySQL. |
+| Falta una imagen o un PDF después de restaurar | Restaurar `uploads/` y `storage/` junto con MySQL. |
 
 La configuración, rutas y comportamiento vigentes están en los archivos del proyecto. La guía de instalación y uso de la interfaz está en el [README del frontend](../real-estate-manager-front/README.md).
