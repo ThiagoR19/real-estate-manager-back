@@ -242,7 +242,6 @@ Socket.IO comparte el servidor HTTP y exige `auth: { token }` al conectar. El to
 | --- | --- | --- |
 | `chat:unirse`, `chat:salir` | Cliente → servidor | Entrar o salir de una conversación; se verifica participación. |
 | `chat:mensaje`, `chat:actualizada`, `chat:leida` | Servidor → cliente | Mensajes nuevos, cambios en la lista y estado de lectura. |
-| `notificacion:nueva` | Servidor → cliente | Aviso dirigido al usuario. |
 
 El historial y el envío de mensajes de texto usan `/api/chat/:id/mensajes`. El historial devuelve hasta los diez mensajes más recientes. `GET /api/chat` incluye `noLeidos` por conversación y `PATCH /api/chat/:id/leida` la marca como leída. Las notificaciones se guardan para cada destinatario y cada uno conserva su estado de lectura.
 

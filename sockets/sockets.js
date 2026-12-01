@@ -3,7 +3,6 @@ require("dotenv/config")
 const { Server } = require("socket.io")
 
 const registrarChat = require("./chat.socket")
-const registrarNotificaciones = require("./notificaciones.socket")
 
 const { validarSesion } = require("../middlewares/autenticar")
 const { ERRORES } = require("../utils/res")
@@ -50,7 +49,6 @@ function iniciarSocket(servidor) {
   io = new Server(servidor, { cors: { origin: [frontURL], methods: ["GET", "POST"] }, })
 
   io.use(autenticarSocket)
-  registrarNotificaciones(io, salaUsuario)
 
   io.on("connection", (socket) => {
     const { id, idInmobi } = socket.usuario

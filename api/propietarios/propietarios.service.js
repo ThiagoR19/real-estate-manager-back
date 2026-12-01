@@ -59,7 +59,7 @@ function alcance(usuario, valor) {
 }
 
 function tiene(cuerpo, campo) {
-  return Object.prototype.hasOwnProperty.call(cuerpo, campo)
+  return Object.hasOwn(cuerpo, campo)
 }
 
 function filtro(usuario, valorInmobiliaria, busqueda) {
