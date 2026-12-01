@@ -37,12 +37,12 @@ async function borrarArchivo(nombre) {
 
 async function guardarComprobante(req, res) {
   const archivo = req.archivos[0]
-  const guardado = await archivos(archivo, CARPETA, ["imagen", "pdf"], { privado: true })
-  if (guardado.codigo !== "EXITO") {
-    if (guardado.error) {
-      console.error(guardado.error)
-    }
-    fallo(res, guardado.codigo, guardado.codigo === "NO_FORMATO" ? { mensaje: "Solo se admiten imágenes o archivos PDF" } : {})
+  let guardado
+  try {
+    guardado = await archivos.guardarArchivo(archivo, CARPETA, ["imagen", "pdf"], { privado: true })
+  } catch (error) {
+    if (!error.codigo) throw error
+    fallo(res, error.codigo, error.codigo === "NO_FORMATO" ? { mensaje: "Solo se admiten imágenes o archivos PDF" } : {})
     return null
   }
 

@@ -63,7 +63,7 @@ const IMAGENES = [
   { campo: "principal", columna: "imagenPrincipal" },
 ]
 
-const comoArchivos = (lista) => lista.map(({ columna, nombre }) => ({ destino: service.CARPETAS_IMAGENES[columna], nombre }))
+const comoArchivos = (lista) => lista.map(({ columna, nombre }) => ({ destino: service.CARPETAS_IMAGENES[columna], nombre, privado: false }))
 
 // Edición parcial: solo se cambian los campos enviados; logo, banner y principal son opcionales
 async function editar(req, res, next) {
@@ -79,10 +79,13 @@ async function editar(req, res, next) {
     for (const { campo, columna } of IMAGENES) {
       const archivo = req.files?.[campo]
       if (!archivo) continue
-      const guardado = await archivos(archivo, service.CARPETAS_IMAGENES[columna])
-      if (guardado.codigo !== "EXITO") {
+      let guardado
+      try {
+        guardado = await archivos.guardarArchivo(archivo, service.CARPETAS_IMAGENES[columna], ["imagen"], { privado: false })
+      } catch (error) {
+        if (!error.codigo) throw error
         await limpiar(comoArchivos(subidas))
-        return fallo(res, guardado.codigo, { mensaje: `No se pudo guardar la imagen de ${campo}` })
+        return fallo(res, error.codigo, { mensaje: `No se pudo guardar la imagen de ${campo}` })
       }
       subidas.push({ columna, nombre: guardado.nombre })
       datos[columna] = guardado.nombre

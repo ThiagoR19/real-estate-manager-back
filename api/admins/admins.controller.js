@@ -50,7 +50,7 @@ async function listarArchivos(req, res, next) {
 }
 
 async function cargarFoto(req, res, next) {
-  try { return exito(res, await service.cargarFoto(req.entidadArchivos, req.archivos)) }
+  try { return exito(res, await service.cargarFoto(req.entidadArchivos, req.archivos[0])) }
   catch (error) { return error.codigo ? fallo(res, error.codigo, { mensaje: error.message, detalles: error.detalles }) : next(error) }
 }
 

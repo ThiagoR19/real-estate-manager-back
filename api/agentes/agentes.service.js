@@ -1,5 +1,7 @@
 const db = require("../../db/conexion")
-const { limpiar, guardarLote } = require("../../utils/adjuntos")
+const { guardarArchivo } = require("../../utils/archivos")
+const { limpiar } = require("../../utils/adjuntos")
+const { CARPETA_FOTOS, urlFotoPerfil } = require("../perfil/perfil.service")
 const { problema } = require("../../utils/res")
 const { crearEnlaceActivacion, crearTokenActivacion } = require("../../utils/activacion")
 const { SUPERADMIN, ADMIN, AGENTE } = require("../../config/roles")
@@ -380,7 +382,7 @@ function incluirFotoPerfil(persona) {
   if (!persona) return persona
   return {
     ...persona,
-    urlFotoPerfil: persona.fotoPerfil ? `/uploads/perfiles/${persona.fotoPerfil}` : null,
+    urlFotoPerfil: urlFotoPerfil(persona.fotoPerfil),
   }
 }
 
@@ -391,11 +393,11 @@ async function listarArchivos(entidad, conexion = db) {
   )
   if (!filas.length) throw problema("NO_ENCONTRADO")
   return { fotoPerfil: filas[0].fotoPerfil || null,
-    urlFotoPerfil: filas[0].fotoPerfil ? `/uploads/perfiles/${filas[0].fotoPerfil}` : null }
+    urlFotoPerfil: urlFotoPerfil(filas[0].fotoPerfil) }
 }
 
-async function cargarFoto(entidad, entradas) {
-  const [nueva] = await guardarLote(entradas, "perfiles")
+async function cargarFoto(entidad, foto) {
+  const nueva = await guardarArchivo(foto, CARPETA_FOTOS, ["imagen"], { privado: true })
   let conexion
   let confirmado = false
   let anterior
@@ -415,7 +417,7 @@ async function cargarFoto(entidad, entradas) {
     const resultado = await listarArchivos(entidad, conexion)
     await conexion.commit()
     confirmado = true
-    if (anterior) await limpiar([{ destino: "perfiles", nombre: anterior }])
+    if (anterior) await limpiar([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
     return resultado
   } catch (error) {
     if (conexion && !confirmado) await conexion.rollback()
@@ -448,7 +450,7 @@ async function eliminarFoto(entidad) {
   } finally {
     conexion.release()
   }
-  await limpiar([{ destino: "perfiles", nombre: anterior }])
+  await limpiar([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
 }
 
 async function prepararEliminacionArchivos(conexion, entidad) {
@@ -456,7 +458,7 @@ async function prepararEliminacionArchivos(conexion, entidad) {
   const [personas] = await conexion.execute(
     "SELECT fotoPerfil FROM personas WHERE id = ? AND (idInmobiliaria <=> ?) FOR UPDATE", parametros
   )
-  const lista = personas[0]?.fotoPerfil ? [{ destino: "perfiles", nombre: personas[0].fotoPerfil }] : []
+  const lista = personas[0]?.fotoPerfil ? [{ destino: CARPETA_FOTOS, nombre: personas[0].fotoPerfil, privado: true }] : []
   const [versiones] = await conexion.execute(
     `SELECT v.rutaArchivo FROM versionesDocumentos v INNER JOIN documentos d
      ON d.id = v.idDocumento AND d.idInmobiliaria = v.idInmobiliaria

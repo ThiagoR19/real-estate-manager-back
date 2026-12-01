@@ -1,4 +1,5 @@
 const db = require("../../db/conexion")
+const { guardarArchivo } = require("../../utils/archivos")
 const { limpiar, guardarLote } = require("../../utils/adjuntos")
 const { problema } = require("../../utils/res")
 
@@ -506,8 +507,8 @@ async function cargarImagenes(entidad, entradas) {
   }
 }
 
-async function modificarImagen(entidad, idArchivo, entradas) {
-  const [nueva] = await guardarLote(entradas, "propiedades")
+async function modificarImagen(entidad, idArchivo, imagen) {
+  const nueva = await guardarArchivo(imagen, "propiedades")
   let conexion
   let confirmado = false
   let anterior
@@ -611,7 +612,7 @@ async function buscarDocumento(entidad, idArchivo, conexion = db) {
 }
 
 async function cargarDocumentos(entidad, entradas, idUsuario, titulo) {
-  const nuevos = await guardarLote(entradas, "documentos", ["pdf"], true)
+  const nuevos = await guardarLote(entradas, "documentos", ["pdf"], { privado: true })
   let conexion
   let confirmado = false
   try {
@@ -656,8 +657,8 @@ async function renombrarDocumento(entidad, idArchivo, titulo) {
   return listarDocumentos(entidad)
 }
 
-async function modificarDocumento(entidad, idArchivo, entradas, idUsuario) {
-  const [nuevo] = await guardarLote(entradas, "documentos", ["pdf"], true)
+async function modificarDocumento(entidad, idArchivo, archivo, idUsuario) {
+  const nuevo = await guardarArchivo(archivo, "documentos", ["pdf"], { privado: true })
   let conexion
   let confirmado = false
   try {

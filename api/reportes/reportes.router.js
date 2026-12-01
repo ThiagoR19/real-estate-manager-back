@@ -11,6 +11,8 @@ const db = require("../../db/conexion")
 
 router.use(permitir(ADMIN, AGENTE, PROPIETARIO, INQUILINO))
 
+router.get("/imagenes/:nombre", controller.descargarImagen)
+
 router.use("/:id/archivos", async (req, res, next) => {
   try {
     const id = idArchivoSchema.parse(req.params.id)

@@ -2,6 +2,9 @@ require("dotenv/config")
 
 const bcrypt = require("bcrypt")
 const db = require("../../db/conexion")
+const { guardarArchivo } = require("../../utils/archivos")
+const { limpiar } = require("../../utils/adjuntos")
+const { problema } = require("../../utils/res")
 const { SUPERADMIN, ADMIN, AGENTE, PROPIETARIO, INQUILINO } = require("../../config/roles")
 
 const saltRounds = Number(process.env.SALT_ROUNDS) || 10
@@ -54,6 +57,7 @@ const SELECT_PERFIL = `
 
 const CARPETA_FOTOS = "perfiles"
 
+const urlFotoPerfil = (nombre) => nombre ? `/api/perfil/foto/${encodeURIComponent(nombre)}` : null
 const camposEditables = (idRol) => CAMPOS_POR_ROL[idRol] || []
 
 async function obtener(idUsuario, conexion = db) {
@@ -64,7 +68,7 @@ async function obtener(idUsuario, conexion = db) {
   const perfil = filas[0]
   return {
     ...perfil,
-    urlFotoPerfil: perfil.fotoPerfil ? `/uploads/${CARPETA_FOTOS}/${perfil.fotoPerfil}` : null,
+    urlFotoPerfil: urlFotoPerfil(perfil.fotoPerfil),
     camposEditables: camposEditables(perfil.idRol),
   }
 }
@@ -114,6 +118,30 @@ async function reemplazarFoto(idUsuario, nombre) {
   } finally {
     conexion.release()
   }
+}
+
+async function cambiarFoto(idUsuario, foto) {
+  const nueva = await guardarArchivo(foto, CARPETA_FOTOS, ["imagen"], { privado: true })
+  let resultado
+  try {
+    resultado = await reemplazarFoto(idUsuario, nueva.nombre)
+    if (!resultado) throw problema("NO_ENCONTRADO", "El usuario no existe")
+  } catch (error) {
+    await limpiar([nueva])
+    throw error
+  }
+
+  await limpiar([{ destino: CARPETA_FOTOS, nombre: resultado.anterior, privado: true }])
+  return resultado.perfil
+}
+
+async function quitarFoto(idUsuario) {
+  const resultado = await reemplazarFoto(idUsuario, null)
+  if (!resultado) throw problema("NO_ENCONTRADO", "El usuario no existe")
+  if (!resultado.anterior) throw problema("NO_ENCONTRADO", "No tiene foto de perfil")
+
+  await limpiar([{ destino: CARPETA_FOTOS, nombre: resultado.anterior, privado: true }])
+  return resultado.perfil
 }
 
 async function actualizar(idUsuario, cambios) {
@@ -179,4 +207,4 @@ async function cambiarContrasena(idUsuario, { actual, nueva }) {
   return {}
 }
 
-module.exports = { obtener, actualizar, cambiarContrasena, reemplazarFoto, buscarFoto, CARPETA_FOTOS }
+module.exports = { obtener, actualizar, cambiarContrasena, cambiarFoto, quitarFoto, buscarFoto, CARPETA_FOTOS, urlFotoPerfil }

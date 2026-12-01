@@ -1,15 +1,11 @@
 const express = require('express');
 require("dotenv/config")
 
-const PORT = process.env.PORT
 const path = require("path");
 const app = express()
 
 const corsConfig = require("./middlewares/cors")
-const autenticar = require("./middlewares/autenticar")
 const apiRouter = require("./api/api")
-const { descargarFoto } = require("./api/perfil/perfil.controller")
-const { descargarImagen } = require("./api/reportes/reportes.controller")
 
 const { programarFinalizacion } = require("./api/contratos/contratos.service")
 const { fallo, responderError } = require("./utils/res")
@@ -20,17 +16,16 @@ const variablesRequeridas = ["DB_HOST", "DB_USER", "DB_NAME", "TOKEN_SECRET", "F
 for (const variable of variablesRequeridas) {
   if (!process.env[variable]) throw new Error(`Falta la variable ${variable} en el .env`)
 }
+const PORT = process.env.PORT
 
 app.use(corsConfig)
 app.use(express.json())
 
 const carpetasPublicas = ["inmobiliarias", "logos", "propiedades"]
+
 for (const carpeta of carpetasPublicas) {
   app.use(`/uploads/${carpeta}`, express.static(path.join(__dirname, "uploads", carpeta)))
 }
-
-app.get("/uploads/perfiles/:nombre", autenticar, descargarFoto)
-app.get("/uploads/reportes/:nombre", autenticar, descargarImagen)
 
 app.use('/api', apiRouter);
 

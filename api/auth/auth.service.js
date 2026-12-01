@@ -312,7 +312,12 @@ async function loginGoogle({ credential, idUsuario }) {
   const cuentas = vinculadas.filter((cuenta) => !Number(cuenta.desactivada))
   if (!cuentas.length) throw problema("CUENTA_DESACTIVADA")
   if (cuentas.length > 1 && !idUsuario) {
-    return { cuentas: cuentas.map(({ idUsuario, inmobiliaria }) => ({ idUsuario, inmobiliaria: inmobiliaria || "Administración general" })) }
+    return {
+      cuentas: cuentas.map(({ idUsuario, inmobiliaria }) => ({
+        idUsuario,
+        inmobiliaria: inmobiliaria || "Administración general"
+      }))
+    }
   }
   const cuenta = idUsuario ? cuentas.find((item) => item.idUsuario === idUsuario) : cuentas[0]
   if (!cuenta) throw problema("CREDENCIALES_INVALIDAS")
@@ -333,7 +338,8 @@ async function login(cuerpo = {}) {
   if (coinciden.length > 1 && !cuerpo.idUsuario) {
     return {
       cuentas: coinciden.map(({ idUsuario, inmobiliaria }) => ({
-        idUsuario, inmobiliaria: inmobiliaria || "Administración general",
+        idUsuario,
+        inmobiliaria: inmobiliaria || "Administración general",
       }))
     }
   }

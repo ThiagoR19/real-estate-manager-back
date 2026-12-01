@@ -740,6 +740,7 @@ async function rescindir(usuario, id, { fechaRescision, motivo }) {
 }
 
 async function finalizarVencidos(hoy = fechaLocal(), conexion = db) {
+  // Busca contratos vencidos y los actualiza a finalizados.
   const [resultado] = await conexion.execute(
     `UPDATE contratos c
      INNER JOIN estadosContratos actual ON actual.id = c.idEstadoContrato AND actual.nombre = 'Vigente'

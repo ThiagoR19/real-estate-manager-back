@@ -58,7 +58,7 @@ async function listarArchivos(req, res, next) {
 }
 
 async function cargarFoto(req, res, next) {
-  try { return exito(res, await service.cargarFoto(req.entidadArchivos, req.archivos)) }
+  try { return exito(res, await service.cargarFoto(req.entidadArchivos, req.archivos[0])) }
   catch (error) { return error.codigo ? fallo(res, error.codigo, { mensaje: error.message, detalles: error.detalles }) : next(error) }
 }
 
@@ -76,7 +76,7 @@ async function cargarDocumentos(req, res, next) {
 
 async function modificarDocumento(req, res, next) {
   const idArchivo = idArchivoSchema.parse(req.params.idArchivo)
-  try { return exito(res, await service.modificarDocumento(req.entidadArchivos, idArchivo, req.archivos, req.usuario.id)) }
+  try { return exito(res, await service.modificarDocumento(req.entidadArchivos, idArchivo, req.archivos[0], req.usuario.id)) }
   catch (error) { return error.codigo ? fallo(res, error.codigo, { mensaje: error.message, detalles: error.detalles }) : next(error) }
 }
 

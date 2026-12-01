@@ -1,4 +1,5 @@
 const db = require("../../db/conexion")
+const { guardarArchivo } = require("../../utils/archivos")
 const { limpiar, guardarLote } = require("../../utils/adjuntos")
 const { problema } = require("../../utils/res")
 const { fechaLocal } = require("../../utils/fechas")
@@ -7,6 +8,8 @@ const { guardar } = require("../notificaciones/notificaciones.service")
 const { inquilinosVigentes } = require("../contratos/contratos.service")
 
 const FIN_EFECTIVO = "LEAST(COALESCE(c.fechaFin, c.fechaRescision), COALESCE(c.fechaRescision, c.fechaFin))"
+
+const urlImagenReporte = (nombre) => nombre ? `/api/reportes/imagenes/${encodeURIComponent(nombre)}` : null
 
 const SELECT_REPORTE = `
   SELECT
@@ -463,7 +466,8 @@ async function listarSinRevisar(idInmobiliaria, limite = 5) {
     ),
   ])
 
-  return { total: Number(conteo[0].total), items: filas }
+  const items = filas.map((fila) => ({ ...fila, urlImagen: urlImagenReporte(fila.imagen) }))
+  return { total: Number(conteo[0].total), items }
 }
 
 async function listarDePropiedades(idInmobiliaria, idsPropiedades, limite = 5, { soloSinRevisar = false, soloSinResolver = false } = {}) {
@@ -529,8 +533,7 @@ async function incluirImagenes(entidades, conexion = db) {
   const porEntidad = new Map(entidades.map((entidad) => [`${entidad.idInmobiliaria}:${entidad.id}`, []]))
   for (const fila of filas) {
     const imagenes = porEntidad.get(`${fila.idInmobiliaria}:${fila.idReporte}`)
-    if (imagenes) imagenes.push({ id: fila.id, nombre: fila.nombre,
-       url: `/uploads/reportes/${fila.nombre}` })
+    if (imagenes) imagenes.push({ id: fila.id, nombre: fila.nombre, url: urlImagenReporte(fila.nombre) })
   }
   return entidades.map((entidad) => ({ ...entidad,
     imagenes: porEntidad.get(`${entidad.idInmobiliaria}:${entidad.id}`) }))
@@ -541,12 +544,12 @@ async function listarArchivos(entidad, conexion = db) {
     "SELECT id, nombre FROM reportesImagenes WHERE idReporte = ? AND idInmobiliaria = ? ORDER BY id",
     [entidad.id, entidad.idInmobiliaria]
   )
-  return { imagenes: filas.map((imagen) => ({ ...imagen, url: `/uploads/reportes/${imagen.nombre}` })),
+  return { imagenes: filas.map((imagen) => ({ ...imagen, url: urlImagenReporte(imagen.nombre) })),
     documentos: await listarDocumentos(entidad, conexion) }
 }
 
 async function cargarImagenes(entidad, entradas) {
-  const nuevas = await guardarLote(entradas, "reportes")
+  const nuevas = await guardarLote(entradas, "reportes", ["imagen"], { privado: true })
   let conexion
   let confirmado = false
   try {
@@ -576,8 +579,8 @@ async function cargarImagenes(entidad, entradas) {
   }
 }
 
-async function modificarImagen(entidad, idArchivo, entradas) {
-  const [nueva] = await guardarLote(entradas, "reportes")
+async function modificarImagen(entidad, idArchivo, imagen) {
+  const nueva = await guardarArchivo(imagen, "reportes", ["imagen"], { privado: true })
   let conexion
   let confirmado = false
   let anterior
@@ -597,7 +600,7 @@ async function modificarImagen(entidad, idArchivo, entradas) {
     const resultado = await listarArchivos(entidad, conexion)
     await conexion.commit()
     confirmado = true
-    await limpiar([{ destino: "reportes", nombre: anterior }])
+    await limpiar([{ destino: "reportes", nombre: anterior, privado: true }])
     return resultado
   } catch (error) {
     if (conexion && !confirmado) await conexion.rollback()
@@ -630,7 +633,7 @@ async function eliminarImagen(entidad, idArchivo) {
   } finally {
     conexion.release()
   }
-  await limpiar([{ destino: "reportes", nombre: anterior }])
+  await limpiar([{ destino: "reportes", nombre: anterior, privado: true }])
 }
 
 async function prepararEliminacionArchivos(conexion, entidad) {
@@ -638,7 +641,7 @@ async function prepararEliminacionArchivos(conexion, entidad) {
   const [imagenes] = await conexion.execute(
     "SELECT nombre FROM reportesImagenes WHERE idReporte = ? AND idInmobiliaria = ?", parametros
   )
-  const lista = imagenes.map((imagen) => ({ destino: "reportes", nombre: imagen.nombre }))
+  const lista = imagenes.map((imagen) => ({ destino: "reportes", nombre: imagen.nombre, privado: true }))
   await conexion.execute("DELETE FROM reportesImagenes WHERE idReporte = ? AND idInmobiliaria = ?", parametros)
   const [versiones] = await conexion.execute(
     `SELECT v.rutaArchivo FROM versionesDocumentos v INNER JOIN documentos d
@@ -681,7 +684,7 @@ async function buscarDocumento(entidad, idArchivo, conexion = db) {
 }
 
 async function cargarDocumentos(entidad, entradas, idUsuario) {
-  const nuevos = await guardarLote(entradas, "documentos", ["pdf"], true)
+  const nuevos = await guardarLote(entradas, "documentos", ["pdf"], { privado: true })
   let conexion
   let confirmado = false
   try {
@@ -718,8 +721,8 @@ async function cargarDocumentos(entidad, entradas, idUsuario) {
   }
 }
 
-async function modificarDocumento(entidad, idArchivo, entradas, idUsuario) {
-  const [nuevo] = await guardarLote(entradas, "documentos", ["pdf"], true)
+async function modificarDocumento(entidad, idArchivo, archivo, idUsuario) {
+  const nuevo = await guardarArchivo(archivo, "documentos", ["pdf"], { privado: true })
   let conexion
   let confirmado = false
   try {

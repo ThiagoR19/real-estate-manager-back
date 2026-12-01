@@ -26,7 +26,10 @@ function verificarToken(token) {
 
 function crearTokenVisita(idInmobiliaria) {
   const token = jwt.sign({ idInmobi: idInmobiliaria, tipo: "Visita" }, TOKEN_SECRET, { expiresIn: "24h" })
-  return { token, expira: new Date(jwt.decode(token).exp * 1000).toISOString() }
+  return {
+    token,
+    expira: new Date(jwt.decode(token).exp * 1000).toISOString()
+  }
 }
 
 function leerTokenVisita(token) {
@@ -40,7 +43,11 @@ function leerTokenVisita(token) {
     return { estado: "INVALIDO" }
   }
   const expira = new Date(datos.exp * 1000)
-  return { estado: expira > new Date() ? "VIGENTE" : "VENCIDO", idInmobiliaria: datos.idInmobi, expira: expira.toISOString() }
+  return {
+    estado: expira > new Date() ? "VIGENTE" : "VENCIDO",
+    idInmobiliaria: datos.idInmobi,
+    expira: expira.toISOString()
+  }
 }
 
 module.exports = { crearTokenS, verificarToken, crearTokenVisita, leerTokenVisita }

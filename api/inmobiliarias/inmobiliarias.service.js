@@ -165,9 +165,9 @@ async function eliminar(id) {
             return [{ destino: "chats", nombre: coincidencia[2], privado: coincidencia[1] === "privado" }]
         })
         for (const [tabla, columna, destino, privado] of [
-            ["personas", "fotoPerfil", "perfiles", false],
+            ["personas", "fotoPerfil", "perfiles", true],
             ["propiedadesImagenes", "nombre", "propiedades", false],
-            ["reportesImagenes", "nombre", "reportes", false],
+            ["reportesImagenes", "nombre", "reportes", true],
             ["versionesDocumentos", "rutaArchivo", "documentos", true],
         ]) {
             const [filasArchivos] = await conexion.execute(
