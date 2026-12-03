@@ -1,7 +1,7 @@
 const { guardarArchivo, eliminar } = require("./archivos")
 
-async function limpiar(lista) {
-  for (const archivo of lista) {
+async function limpiarLotes(archivos) {
+  for (const archivo of archivos) {
     try {
       await eliminar(archivo.destino, archivo.nombre, archivo.privado)
     } catch (error) {
@@ -10,17 +10,17 @@ async function limpiar(lista) {
   }
 }
 
-async function guardarLote(entradas, destino, tipos = ["imagen"], opciones) {
+async function guardarLote(archivos, destino, tipos = ["imagen"], privado) {
   const guardados = []
   try {
-    for (const entrada of entradas) {
-      guardados.push(await guardarArchivo(entrada, destino, tipos, opciones))
+    for (const archivo of archivos) {
+      guardados.push(await guardarArchivo(archivo, destino, tipos, privado))
     }
     return guardados
   } catch (error) {
-    await limpiar(guardados)
+    await limpiarLotes(guardados)
     throw error
   }
 }
 
-module.exports = { limpiar, guardarLote }
+module.exports = { limpiarLotes, guardarLote }

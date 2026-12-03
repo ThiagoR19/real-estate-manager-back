@@ -2,7 +2,7 @@ const db = require("../../db/conexion")
 const { ADMIN, AGENTE, INQUILINO } = require("../../config/roles")
 const { guardar } = require("../notificaciones/notificaciones.service")
 const { fechaLocal, mesDe, rangoDelDia } = require("../../utils/fechas")
-const { limpiar } = require("../../utils/adjuntos")
+const { limpiarLotes } = require("../../utils/adjuntos")
 
 const CARPETA = "comprobantes"
 const ESTADOS_SIN_VIGENCIA = ["Borrador", "Anulado"]
@@ -919,7 +919,7 @@ async function cargarComprobante(usuario, id, archivo, { enviar = false } = {}) 
   }
 
   if (resultado.reemplazados) {
-    await limpiar(resultado.reemplazados.map((nombre) => ({ destino: CARPETA, nombre, privado: true })))
+    await limpiarLotes(resultado.reemplazados.map((nombre) => ({ destino: CARPETA, nombre, privado: true })))
   }
   return resultado
 }

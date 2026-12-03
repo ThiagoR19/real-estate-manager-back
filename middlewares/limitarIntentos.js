@@ -77,4 +77,4 @@ const limitarVerificacion = [
   }),
 ]
 
-module.exports = { limitarIntentos, limitarLogin, limitarVerificacion }
+module.exports = { limitarLogin, limitarVerificacion }

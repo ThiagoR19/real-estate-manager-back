@@ -1,6 +1,6 @@
 const db = require("../../db/conexion")
 const { guardarArchivo } = require("../../utils/archivos")
-const { limpiar, guardarLote } = require("../../utils/adjuntos")
+const { limpiarLotes, guardarLote } = require("../../utils/adjuntos")
 const { problema } = require("../../utils/res")
 
 async function catalogos(usuario) {
@@ -19,7 +19,11 @@ async function catalogos(usuario) {
       WHERE idInmobiliaria = ? AND ubicacion IS NOT NULL AND ubicacion <> '' ORDER BY ubicacion`, [usuario.idInmobi]),
   ])
   return {
-    tipos: tipos[0], estados: estados[0], agentes: agentes[0], propietarios: propietarios[0], servicios: servicios[0],
+    tipos: tipos[0],
+    estados: estados[0],
+    agentes: agentes[0],
+    propietarios: propietarios[0],
+    servicios: servicios[0],
     ubicaciones: ubicaciones[0].map((fila) => fila.ubicacion),
   }
 }
@@ -58,13 +62,13 @@ function alcance(usuario, valor) {
   return valor
 }
 
-function condiciones(usuario, valorInmobiliaria, busqueda, { idTipo, idEstadoComercial, ubicacion } = {}) {
-  const inmobiliaria = alcance(usuario, valorInmobiliaria)
+function condiciones(usuario, idInmobiliaria, busqueda, { idTipo, idEstadoComercial, ubicacion } = {}) {
+  const inmobiliaria = alcance(usuario, idInmobiliaria)
 
   const filtros = []
   const parametros = []
 
-  if (inmobiliaria !== undefined && inmobiliaria !== null) {
+  if (inmobiliaria != null) {
     filtros.push("p.idInmobiliaria = ?")
     parametros.push(inmobiliaria)
   }
@@ -134,17 +138,24 @@ async function buscarPorId(usuario, id) {
   )
 
   if (!filas.length) return null
+
   const [propiedad] = await incluirImagenes(filas)
   const [[propietarios], [servicios]] = await Promise.all([
     db.execute(`SELECT pr.id FROM propiedadesPersonas pp
       INNER JOIN tiposParticipacion tp ON tp.id = pp.idTipoParticipacion AND tp.nombre = 'Propietario'
       INNER JOIN propietarios pr ON pr.idPersona = pp.idPersona AND pr.idInmobiliaria = pp.idInmobiliaria
-      WHERE pp.idPropiedad = ? AND pp.idInmobiliaria = ? ORDER BY pp.id LIMIT 1`, [id, propiedad.idInmobiliaria]),
+      WHERE pp.idPropiedad = ? AND pp.idInmobiliaria = ? ORDER BY pp.id LIMIT 1`,
+      [id, propiedad.idInmobiliaria]),
+
     db.execute("SELECT idServicio FROM propiedadesServicios WHERE idPropiedad = ? AND idInmobiliaria = ?", [id, propiedad.idInmobiliaria]),
+
   ])
-  return { ...propiedad, idPropietario: propietarios[0]?.id ?? null,
+  return {
+    ...propiedad,
+    idPropietario: propietarios[0]?.id ?? null,
     servicios: servicios.map((fila) => fila.idServicio),
-    datosContrato: typeof propiedad.datosContrato === "string" ? JSON.parse(propiedad.datosContrato) : propiedad.datosContrato }
+    datosContrato: typeof propiedad.datosContrato === "string" ? JSON.parse(propiedad.datosContrato) : propiedad.datosContrato
+  }
 }
 
 async function guardarRelaciones(conexion, idInmobiliaria, idPropiedad, cuerpo) {
@@ -168,7 +179,7 @@ async function guardarRelaciones(conexion, idInmobiliaria, idPropiedad, cuerpo) 
       await conexion.execute(`INSERT INTO propiedadesPersonas
         (idInmobiliaria, idPropiedad, idPersona, idTipoParticipacion)
         SELECT ?, ?, ?, id FROM tiposParticipacion WHERE nombre = 'Propietario'`,
-      [idInmobiliaria, idPropiedad, idPersona])
+        [idInmobiliaria, idPropiedad, idPersona])
     }
   }
   if (Object.hasOwn(cuerpo, "servicios")) {
@@ -182,7 +193,7 @@ async function guardarRelaciones(conexion, idInmobiliaria, idPropiedad, cuerpo) 
     for (const idServicio of ids) {
       await conexion.execute(`INSERT INTO propiedadesServicios
         (idInmobiliaria, idPropiedad, idServicio) VALUES (?, ?, ?)`,
-      [idInmobiliaria, idPropiedad, idServicio])
+        [idInmobiliaria, idPropiedad, idServicio])
     }
   }
 }
@@ -224,11 +235,12 @@ async function crear(usuario, cuerpo = {}) {
   let idCreada
   try {
     await conexion.beginTransaction()
+
     const datosContrato = normalizarDatosContrato(cuerpo.datosContrato)
-    const idEstadoComercial = datosContrato
-      ? await estadoDeContrato(conexion, datosContrato)
-      : cuerpo.idEstadoComercial
+    
+    const idEstadoComercial = datosContrato ? await estadoDeContrato(conexion, datosContrato) : cuerpo.idEstadoComercial
     const operacion = await operacionDeEstado(conexion, idEstadoComercial) ?? "Venta"
+
     const [resultado] = await conexion.execute(
       `INSERT INTO propiedades
         (idInmobiliaria, idEstadoComercial, idTipo, operacion, idAgente,
@@ -338,7 +350,7 @@ async function eliminar(usuario, id) {
     await conexion.execute("DELETE FROM propiedadesPersonas WHERE idPropiedad = ? AND idInmobiliaria = ?", propia)
     await conexion.execute(`DELETE FROM propiedades WHERE ${where.join(" AND ")}`, parametros)
     await conexion.commit()
-    await limpiar(archivosEliminar)
+    await limpiarLotes(archivosEliminar)
     return true
   } catch (error) {
     await conexion.rollback()
@@ -402,7 +414,6 @@ async function listarPublicadas(idInmobiliaria, limite) {
        ON tp.id = p.idTipo
      WHERE p.idInmobiliaria = ?
        AND p.publicada = TRUE
-       AND ec.nombre IN ('Disponible Venta', 'Disponible Alquiler')
      ORDER BY p.fechaCreacion DESC, p.id DESC
      LIMIT ?`,
     [idInmobiliaria, limite]
@@ -442,24 +453,43 @@ async function listarDePropietario(idInmobiliaria, idPersona) {
   return filas.map((fila) => ({ ...fila, precio: fila.precio === null ? null : Number(fila.precio) }))
 }
 
-async function incluirImagenes(entidades, conexion = db) {
-  if (!entidades.length) return entidades
-  const ids = entidades.map((entidad) => entidad.id)
-  const inmobiliarias = [...new Set(entidades.map((entidad) => entidad.idInmobiliaria))]
+async function incluirImagenes(propiedades, conexion = db) {
+  if (propiedades.length === 0) return propiedades
+
+  const idsPropiedades = propiedades.map(({ id }) => id)
+  const idsInmobiliarias = [...new Set(propiedades.map(({ idInmobiliaria }) => idInmobiliaria))]
+  const marcadoresPropiedades = idsPropiedades.map(() => "?").join(", ")
+  const marcadoresInmobiliarias = idsInmobiliarias.map(() => "?").join(", ")
+
   const [filas] = await conexion.execute(
-    `SELECT id, idInmobiliaria, idPropiedad, nombre, orden FROM propiedadesImagenes
-     WHERE idPropiedad IN (${ids.map(() => "?").join(", ")})
-       AND idInmobiliaria IN (${inmobiliarias.map(() => "?").join(", ")})
-     ORDER BY idPropiedad, orden, id`, [...ids, ...inmobiliarias]
+    `SELECT id, idInmobiliaria, idPropiedad, nombre, orden
+     FROM propiedadesImagenes
+     WHERE idPropiedad IN (${marcadoresPropiedades})
+       AND idInmobiliaria IN (${marcadoresInmobiliarias})
+     ORDER BY idPropiedad, orden, id`,
+    [...idsPropiedades, ...idsInmobiliarias]
   )
-  const porEntidad = new Map(entidades.map((entidad) => [`${entidad.idInmobiliaria}:${entidad.id}`, []]))
-  for (const fila of filas) {
-    const imagenes = porEntidad.get(`${fila.idInmobiliaria}:${fila.idPropiedad}`)
-    if (imagenes) imagenes.push({ id: fila.id, nombre: fila.nombre,
-      orden: fila.orden, url: `/uploads/propiedades/${fila.nombre}` })
+
+  const clavePropiedad = (idInmobiliaria, idPropiedad) => `${idInmobiliaria}:${idPropiedad}`
+
+  const imagenesPorPropiedad = new Map(propiedades.map(({ id, idInmobiliaria }) => [clavePropiedad(idInmobiliaria, id), []]))
+
+  for (const { id, idInmobiliaria, idPropiedad, nombre, orden } of filas) {
+    const imagenes = imagenesPorPropiedad.get(clavePropiedad(idInmobiliaria, idPropiedad))
+    if (!imagenes) continue
+
+    imagenes.push({
+      id,
+      nombre,
+      orden,
+      url: `/uploads/propiedades/${nombre}`,
+    })
   }
-  return entidades.map((entidad) => ({ ...entidad,
-    imagenes: porEntidad.get(`${entidad.idInmobiliaria}:${entidad.id}`) }))
+
+  return propiedades.map((propiedad) => ({
+    ...propiedad,
+    imagenes: imagenesPorPropiedad.get(clavePropiedad(propiedad.idInmobiliaria, propiedad.id)),
+  }))
 }
 
 async function listarArchivos(entidad, conexion = db) {
@@ -467,8 +497,10 @@ async function listarArchivos(entidad, conexion = db) {
     "SELECT id, nombre, orden FROM propiedadesImagenes WHERE idPropiedad = ? AND idInmobiliaria = ? ORDER BY orden, id",
     [entidad.id, entidad.idInmobiliaria]
   )
-  return { imagenes: filas.map((imagen) => ({ ...imagen, url: `/uploads/propiedades/${imagen.nombre}` })),
-    documentos: await listarDocumentos(entidad, conexion) }
+  return {
+    imagenes: filas.map((imagen) => ({ ...imagen, url: `/uploads/propiedades/${imagen.nombre}` })),
+    documentos: await listarDocumentos(entidad, conexion)
+  }
 }
 
 async function cargarImagenes(entidad, entradas) {
@@ -503,7 +535,7 @@ async function cargarImagenes(entidad, entradas) {
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar(nuevas)
+    if (!confirmado) await limpiarLotes(nuevas)
   }
 }
 
@@ -528,14 +560,14 @@ async function modificarImagen(entidad, idArchivo, imagen) {
     const resultado = await listarArchivos(entidad, conexion)
     await conexion.commit()
     confirmado = true
-    await limpiar([{ destino: "propiedades", nombre: anterior }])
+    await limpiarLotes([{ destino: "propiedades", nombre: anterior }])
     return resultado
   } catch (error) {
     if (conexion && !confirmado) await conexion.rollback()
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar([nueva])
+    if (!confirmado) await limpiarLotes([nueva])
   }
 }
 
@@ -561,7 +593,7 @@ async function eliminarImagen(entidad, idArchivo) {
   } finally {
     conexion.release()
   }
-  await limpiar([{ destino: "propiedades", nombre: anterior }])
+  await limpiarLotes([{ destino: "propiedades", nombre: anterior }])
 }
 
 async function prepararEliminacionArchivos(conexion, entidad) {
@@ -594,7 +626,7 @@ async function listarDocumentos(entidad, conexion = db) {
        AND v.numeroVersion = (SELECT MAX(numeroVersion) FROM versionesDocumentos
          WHERE idDocumento = d.id AND idInmobiliaria = d.idInmobiliaria)
      WHERE d.idPropiedad = ? AND d.idInmobiliaria = ? ORDER BY d.id`,
-    [ entidad.id, entidad.idInmobiliaria ]
+    [entidad.id, entidad.idInmobiliaria]
   )
   return filas
 }
@@ -620,7 +652,7 @@ async function cargarDocumentos(entidad, entradas, idUsuario, titulo) {
     await conexion.beginTransaction()
     const [entidades] = await conexion.execute(
       "SELECT id FROM propiedades WHERE id = ? AND idInmobiliaria = ? FOR UPDATE",
-      [ entidad.id, entidad.idInmobiliaria ]
+      [entidad.id, entidad.idInmobiliaria]
     )
     if (!entidades.length) throw problema("NO_ENCONTRADO")
     for (const nuevo of nuevos) {
@@ -633,7 +665,7 @@ async function cargarDocumentos(entidad, entradas, idUsuario, titulo) {
          (idInmobiliaria, idDocumento, numeroVersion, nombreArchivo, rutaArchivo, mimeType, tamanioBytes, idUsuarioAutor)
          VALUES (?, ?, 1, ?, ?, ?, ?, ?)`,
         [entidad.idInmobiliaria, documento.insertId, nuevo.nombreOriginal, nuevo.nombre,
-          nuevo.mimeType, nuevo.tamanioBytes, idUsuario]
+        nuevo.mimeType, nuevo.tamanioBytes, idUsuario]
       )
     }
     const resultado = await listarArchivos(entidad, conexion)
@@ -645,7 +677,7 @@ async function cargarDocumentos(entidad, entradas, idUsuario, titulo) {
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar(nuevos)
+    if (!confirmado) await limpiarLotes(nuevos)
   }
 }
 
@@ -678,7 +710,7 @@ async function modificarDocumento(entidad, idArchivo, archivo, idUsuario) {
        (idInmobiliaria, idDocumento, numeroVersion, nombreArchivo, rutaArchivo, mimeType, tamanioBytes, idUsuarioAutor)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [entidad.idInmobiliaria, idArchivo, Number(versiones[0].siguiente), nuevo.nombreOriginal,
-        nuevo.nombre, nuevo.mimeType, nuevo.tamanioBytes, idUsuario]
+      nuevo.nombre, nuevo.mimeType, nuevo.tamanioBytes, idUsuario]
     )
     const resultado = await listarArchivos(entidad, conexion)
     await conexion.commit()
@@ -689,7 +721,7 @@ async function modificarDocumento(entidad, idArchivo, archivo, idUsuario) {
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar([nuevo])
+    if (!confirmado) await limpiarLotes([nuevo])
   }
 }
 
@@ -719,7 +751,7 @@ async function eliminarDocumento(entidad, idArchivo) {
   } finally {
     conexion.release()
   }
-  await limpiar(versiones.map((version) => ({ destino: "documentos", nombre: version.rutaArchivo, privado: true })))
+  await limpiarLotes(versiones.map((version) => ({ destino: "documentos", nombre: version.rutaArchivo, privado: true })))
 }
 
-module.exports = { catalogos, listar, buscarPorId, crear, actualizar, eliminar, contarPorEstado, listarPublicadas, listarDePropietario , listarArchivos, cargarImagenes, modificarImagen, eliminarImagen, listarDocumentos, buscarDocumento, cargarDocumentos, renombrarDocumento, modificarDocumento, eliminarDocumento}
+module.exports = { catalogos, listar, buscarPorId, crear, actualizar, eliminar, contarPorEstado, listarPublicadas, listarDePropietario, listarArchivos, cargarImagenes, modificarImagen, eliminarImagen, listarDocumentos, buscarDocumento, cargarDocumentos, renombrarDocumento, modificarDocumento, eliminarDocumento }

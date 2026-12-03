@@ -52,7 +52,6 @@ function soloPublicadas(idInmobiliaria) {
     condiciones: [
       "p.idInmobiliaria = ?",
       "p.publicada = TRUE",
-      "ec.nombre IN ('Disponible Venta', 'Disponible Alquiler')",
     ],
     valores: [idInmobiliaria],
   }

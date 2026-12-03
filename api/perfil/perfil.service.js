@@ -3,7 +3,7 @@ require("dotenv/config")
 const bcrypt = require("bcrypt")
 const db = require("../../db/conexion")
 const { guardarArchivo } = require("../../utils/archivos")
-const { limpiar } = require("../../utils/adjuntos")
+const { limpiarLotes } = require("../../utils/adjuntos")
 const { problema } = require("../../utils/res")
 const { SUPERADMIN, ADMIN, AGENTE, PROPIETARIO, INQUILINO } = require("../../config/roles")
 
@@ -127,11 +127,11 @@ async function cambiarFoto(idUsuario, foto) {
     resultado = await reemplazarFoto(idUsuario, nueva.nombre)
     if (!resultado) throw problema("NO_ENCONTRADO", "El usuario no existe")
   } catch (error) {
-    await limpiar([nueva])
+    await limpiarLotes([nueva])
     throw error
   }
 
-  await limpiar([{ destino: CARPETA_FOTOS, nombre: resultado.anterior, privado: true }])
+  await limpiarLotes([{ destino: CARPETA_FOTOS, nombre: resultado.anterior, privado: true }])
   return resultado.perfil
 }
 
@@ -140,7 +140,7 @@ async function quitarFoto(idUsuario) {
   if (!resultado) throw problema("NO_ENCONTRADO", "El usuario no existe")
   if (!resultado.anterior) throw problema("NO_ENCONTRADO", "No tiene foto de perfil")
 
-  await limpiar([{ destino: CARPETA_FOTOS, nombre: resultado.anterior, privado: true }])
+  await limpiarLotes([{ destino: CARPETA_FOTOS, nombre: resultado.anterior, privado: true }])
   return resultado.perfil
 }
 

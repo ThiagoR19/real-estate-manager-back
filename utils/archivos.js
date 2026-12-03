@@ -28,7 +28,7 @@ function rutaArchivo(destino, nombre, privado = false) {
   if (!carpeta.startsWith(`${raiz}${path.sep}`) || !nombre || [".", ".."].includes(nombre) || path.basename(nombre) !== nombre || /[\\/:]/.test(nombre)) {
     throw new Error("Ruta de archivo inválida")
   }
-  return path.join(carpeta, nombre)
+  return path.resolve(carpeta, nombre)
 }
 
 async function eliminar(destino, nombre, privado = false) {
@@ -39,8 +39,8 @@ async function eliminar(destino, nombre, privado = false) {
 function enviarImagen(res, next, destino, nombre) {
   if (!nombre) return fallo(res, "NO_ENCONTRADO")
 
-  const opciones = { headers: { "Cache-Control": "private, no-store" } }
-  return res.sendFile(rutaArchivo(destino, nombre, true), opciones, (error) => {
+  const headers = { headers: { "Cache-Control": "private, no-store" } }
+  return res.sendFile(rutaArchivo(destino, nombre, true), headers, (error) => {
     if (!error) return
     if (!res.headersSent && error.status === 404) return fallo(res, "NO_ENCONTRADO")
     return next(error)
@@ -50,7 +50,6 @@ function enviarImagen(res, next, destino, nombre) {
 
 async function guardarArchivo(archivo, destino, tipos = ["imagen"], { privado = false } = {}) {
   if (!archivo) throw problema("SIN_ARCHIVO")
-  if (archivo.truncated) throw problema("ARCHIVO_MUY_GRANDE")
   if (Array.isArray(archivo) || !Buffer.isBuffer(archivo.data) || !archivo.data.length) {
     throw problema("NO_FORMATO")
   }
@@ -61,7 +60,7 @@ async function guardarArchivo(archivo, destino, tipos = ["imagen"], { privado = 
     contenido = archivo.data
     extension = ".pdf"
     mimeType = "application/pdf"
-  } 
+  }
   else if (tipos.includes("imagen")) {
     contenido = await procesarImagen(archivo.data)
     extension = ".webp"

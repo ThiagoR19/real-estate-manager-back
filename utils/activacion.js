@@ -2,7 +2,6 @@ require("dotenv/config")
 
 const crypto = require("crypto")
 
-const frontURL = process.env.FRONT_URL
 const HORAS_EXPIRACION = Number(process.env.ACTIVATION_TOKEN_HOURS) || 24
 
 function crearTokenActivacion() {
@@ -17,9 +16,4 @@ function hashearToken(codigo) {
   return crypto.createHash("sha256").update(codigo).digest("hex")
 }
 
-function crearEnlaceActivacion(codigo) {
-  if (!frontURL || frontURL === "*") return null
-  return `${frontURL.replace(/\/$/, "")}/activar?codigo=${encodeURIComponent(codigo)}`
-}
-
-module.exports = { crearTokenActivacion, hashearToken, crearEnlaceActivacion, HORAS_EXPIRACION }
+module.exports = { crearTokenActivacion, hashearToken, HORAS_EXPIRACION }

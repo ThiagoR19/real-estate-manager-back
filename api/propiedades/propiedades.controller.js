@@ -1,8 +1,6 @@
 const archivos = require("../../utils/archivos")
-const { z } = require("zod")
-const idArchivoSchema = z.coerce.number().int().positive().max(2147483647)
 const service = require("./propiedades.service")
-const { crearPropiedadSchema, actualizarPropiedadSchema, idPropiedadSchema, propiedadesQuerySchema, } = require("./propiedades.schema")
+const { crearPropiedadSchema, actualizarPropiedadSchema, idPropiedadSchema, propiedadesQuerySchema, idArchivoSchema } = require("./propiedades.schema")
 const { exito, fallo } = require("../../utils/res")
 
 async function catalogos(req, res, next) {

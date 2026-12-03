@@ -1,5 +1,5 @@
 const db = require("../../db/conexion")
-const { limpiar } = require("../../utils/adjuntos")
+const { limpiarLotes } = require("../../utils/adjuntos")
 
 const SELECT_INMOBILIARIA = `
   SELECT
@@ -206,7 +206,7 @@ async function eliminar(id) {
     } catch (error) {
         console.error("No se pudieron cerrar los sockets de la inmobiliaria eliminada", error)
     }
-    await limpiar(archivosAEliminar)
+    await limpiarLotes(archivosAEliminar)
     return true
 }
 

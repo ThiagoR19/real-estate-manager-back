@@ -60,6 +60,8 @@ const idPropiedadSchema = z.object({
   id: z.coerce.number().int().positive(),
 }).strict()
 
+const idArchivoSchema = z.coerce.number().int().positive().max(2147483647)
+
 const numeroQuery = (reglas) => z.preprocess(
   (valor) => valor === "" ? undefined : valor,
   reglas.optional()
@@ -84,4 +86,4 @@ const propiedadesQuerySchema = z.object({
   ),
 }).strict()
 
-module.exports = { crearPropiedadSchema, actualizarPropiedadSchema, idPropiedadSchema, propiedadesQuerySchema, }
+module.exports = { crearPropiedadSchema, actualizarPropiedadSchema, idPropiedadSchema, propiedadesQuerySchema, idArchivoSchema }

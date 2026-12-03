@@ -1,6 +1,6 @@
 const db = require("../../db/conexion")
 const { guardarArchivo } = require("../../utils/archivos")
-const { limpiar, guardarLote } = require("../../utils/adjuntos")
+const { limpiarLotes, guardarLote } = require("../../utils/adjuntos")
 const { problema } = require("../../utils/res")
 const { fechaLocal } = require("../../utils/fechas")
 const { ADMIN, AGENTE, PROPIETARIO, INQUILINO } = require("../../config/roles")
@@ -402,7 +402,7 @@ async function eliminar(usuario, id) {
     const archivosEliminar = await prepararEliminacionArchivos(conexion, filas[0])
     await conexion.execute(`DELETE FROM reportes WHERE ${where.join(" AND ")}`, parametros)
     await conexion.commit()
-    await limpiar(archivosEliminar)
+    await limpiarLotes(archivosEliminar)
     return true
   } catch (error) {
     await conexion.rollback()
@@ -575,7 +575,7 @@ async function cargarImagenes(entidad, entradas) {
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar(nuevas)
+    if (!confirmado) await limpiarLotes(nuevas)
   }
 }
 
@@ -600,14 +600,14 @@ async function modificarImagen(entidad, idArchivo, imagen) {
     const resultado = await listarArchivos(entidad, conexion)
     await conexion.commit()
     confirmado = true
-    await limpiar([{ destino: "reportes", nombre: anterior, privado: true }])
+    await limpiarLotes([{ destino: "reportes", nombre: anterior, privado: true }])
     return resultado
   } catch (error) {
     if (conexion && !confirmado) await conexion.rollback()
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar([nueva])
+    if (!confirmado) await limpiarLotes([nueva])
   }
 }
 
@@ -633,7 +633,7 @@ async function eliminarImagen(entidad, idArchivo) {
   } finally {
     conexion.release()
   }
-  await limpiar([{ destino: "reportes", nombre: anterior, privado: true }])
+  await limpiarLotes([{ destino: "reportes", nombre: anterior, privado: true }])
 }
 
 async function prepararEliminacionArchivos(conexion, entidad) {
@@ -717,7 +717,7 @@ async function cargarDocumentos(entidad, entradas, idUsuario) {
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar(nuevos)
+    if (!confirmado) await limpiarLotes(nuevos)
   }
 }
 
@@ -753,7 +753,7 @@ async function modificarDocumento(entidad, idArchivo, archivo, idUsuario) {
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar([nuevo])
+    if (!confirmado) await limpiarLotes([nuevo])
   }
 }
 
@@ -783,7 +783,7 @@ async function eliminarDocumento(entidad, idArchivo) {
   } finally {
     conexion.release()
   }
-  await limpiar(versiones.map((version) => ({ destino: "documentos", nombre: version.rutaArchivo, privado: true })))
+  await limpiarLotes(versiones.map((version) => ({ destino: "documentos", nombre: version.rutaArchivo, privado: true })))
 }
 
 module.exports = { listar, catalogos, buscarPorId, crear, actualizar, eliminar, contarSinResolver, listarSinRevisar, listarDePropiedades , listarArchivos, buscarImagen, cargarImagenes, modificarImagen, eliminarImagen, listarDocumentos, buscarDocumento, modificarDocumento, cargarDocumentos, eliminarDocumento}

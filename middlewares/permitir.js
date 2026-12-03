@@ -16,4 +16,4 @@ function permitir(...rolesPermitidos) {
     return fallo(res, "SIN_PERMISO")
   }
 }
-module.exports = permitir;
+module.exports = permitir;   

@@ -1,9 +1,9 @@
 const db = require("../../db/conexion")
 const { guardarArchivo } = require("../../utils/archivos")
-const { limpiar, guardarLote } = require("../../utils/adjuntos")
+const { limpiarLotes, guardarLote } = require("../../utils/adjuntos")
 const { CARPETA_FOTOS, urlFotoPerfil } = require("../perfil/perfil.service")
 const { problema } = require("../../utils/res")
-const { crearEnlaceActivacion, crearTokenActivacion } = require("../../utils/activacion")
+const { crearTokenActivacion } = require("../../utils/activacion")
 const { INQUILINO } = require("../../config/roles")
 const { desconectarUsuario } = require("../../sockets/sockets")
 const { avisarAlta } = require("../notificaciones/notificaciones.cuentas")
@@ -244,7 +244,6 @@ async function crear(usuario, cuerpo = {}) {
       ...(await buscarInquilino(inquilino.insertId, usuario.idInmobi)),
       activacion: {
         codigo: activacion.codigo,
-        enlace: crearEnlaceActivacion(activacion.codigo),
         expiraEn: activacion.fechaExpiracion.toISOString(),
       },
     }
@@ -292,7 +291,6 @@ async function generarEnlaceActivacion(usuario, id) {
     await conexion.commit()
     return {
       codigo: activacion.codigo,
-      enlace: crearEnlaceActivacion(activacion.codigo),
       expiraEn: activacion.fechaExpiracion.toISOString(),
     }
   } catch (error) {
@@ -406,7 +404,7 @@ async function eliminar(usuario, id) {
 
     await conexion.commit()
     if (personaEliminada && inquilino.fotoPerfil) {
-      await limpiar([{ destino: CARPETA_FOTOS, nombre: inquilino.fotoPerfil, privado: true }])
+      await limpiarLotes([{ destino: CARPETA_FOTOS, nombre: inquilino.fotoPerfil, privado: true }])
     }
     desconectarUsuario(inquilino.idUsuario)
     return true
@@ -479,14 +477,14 @@ async function cargarFoto(entidad, foto) {
     const resultado = await listarArchivos(entidad, conexion)
     await conexion.commit()
     confirmado = true
-    if (anterior) await limpiar([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
+    if (anterior) await limpiarLotes([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
     return resultado
   } catch (error) {
     if (conexion && !confirmado) await conexion.rollback()
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar([nueva])
+    if (!confirmado) await limpiarLotes([nueva])
   }
 }
 
@@ -512,7 +510,7 @@ async function eliminarFoto(entidad) {
   } finally {
     conexion.release()
   }
-  await limpiar([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
+  await limpiarLotes([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
 }
 
 async function listarDocumentos(entidad, conexion = db) {
@@ -574,7 +572,7 @@ async function cargarDocumentos(entidad, entradas, idUsuario) {
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar(nuevos)
+    if (!confirmado) await limpiarLotes(nuevos)
   }
 }
 
@@ -610,7 +608,7 @@ async function modificarDocumento(entidad, idArchivo, archivo, idUsuario) {
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar([nuevo])
+    if (!confirmado) await limpiarLotes([nuevo])
   }
 }
 
@@ -640,7 +638,7 @@ async function eliminarDocumento(entidad, idArchivo) {
   } finally {
     conexion.release()
   }
-  await limpiar(versiones.map((version) => ({ destino: "documentos", nombre: version.rutaArchivo, privado: true })))
+  await limpiarLotes(versiones.map((version) => ({ destino: "documentos", nombre: version.rutaArchivo, privado: true })))
 }
 
 module.exports = { listar, propiedadesConInquilinos, buscarPorId, crear, generarEnlaceActivacion, actualizar, eliminar, contarActivos, personaDelUsuario , listarArchivos, cargarFoto, eliminarFoto, listarDocumentos, buscarDocumento, cargarDocumentos, modificarDocumento, eliminarDocumento}

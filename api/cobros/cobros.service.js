@@ -1,7 +1,7 @@
 const db = require("../../db/conexion")
 const pagos = require("../pagos/pagos.service")
 const { PROPIETARIO } = require("../../config/roles")
-const { limpiar } = require("../../utils/adjuntos")
+const { limpiarLotes } = require("../../utils/adjuntos")
 const { guardar } = require("../notificaciones/notificaciones.service")
 
 const CARPETA = "comprobantes"
@@ -450,7 +450,7 @@ async function cargarComprobante(usuario, id, archivo) {
   }
 
   if (resultado.reemplazado) {
-    await limpiar([{ destino: CARPETA, nombre: resultado.reemplazado, privado: true }])
+    await limpiarLotes([{ destino: CARPETA, nombre: resultado.reemplazado, privado: true }])
   }
   return resultado
 }
@@ -522,7 +522,7 @@ async function eliminar(usuario, id) {
   }
 
   if (resultado.reemplazado) {
-    await limpiar([{ destino: CARPETA, nombre: resultado.reemplazado, privado: true }])
+    await limpiarLotes([{ destino: CARPETA, nombre: resultado.reemplazado, privado: true }])
   }
   return resultado
 }

@@ -1,9 +1,9 @@
 const db = require("../../db/conexion")
 const { guardarArchivo } = require("../../utils/archivos")
-const { limpiar, guardarLote } = require("../../utils/adjuntos")
+const { limpiarLotes, guardarLote } = require("../../utils/adjuntos")
 const { CARPETA_FOTOS, urlFotoPerfil } = require("../perfil/perfil.service")
 const { problema } = require("../../utils/res")
-const { crearEnlaceActivacion, crearTokenActivacion } = require("../../utils/activacion")
+const { crearTokenActivacion } = require("../../utils/activacion")
 const { SUPERADMIN, PROPIETARIO } = require("../../config/roles")
 const { desconectarUsuario } = require("../../sockets/sockets")
 const { avisarAlta } = require("../notificaciones/notificaciones.cuentas")
@@ -199,18 +199,18 @@ async function crear(usuario, cuerpo = {}) {
     await conexion.beginTransaction()
 
     const [persona] = await conexion.execute(
-        `INSERT INTO personas
+      `INSERT INTO personas
           (idInmobiliaria, nombre, apellido, correo, dni, telefono, direccion)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [
-          idInmobiliaria,
-          cuerpo.nombre ?? null,
-          cuerpo.apellido ?? null,
-          cuerpo.correo ?? null,
-          cuerpo.dni,
-          cuerpo.telefono ?? null,
-          cuerpo.direccion ?? null,
-        ]
+      [
+        idInmobiliaria,
+        cuerpo.nombre ?? null,
+        cuerpo.apellido ?? null,
+        cuerpo.correo ?? null,
+        cuerpo.dni,
+        cuerpo.telefono ?? null,
+        cuerpo.direccion ?? null,
+      ]
     )
     const idPersona = persona.insertId
 
@@ -247,7 +247,6 @@ async function crear(usuario, cuerpo = {}) {
       ...(await buscarPorId(usuario, propietario.insertId)),
       activacion: {
         codigo: activacion.codigo,
-        enlace: crearEnlaceActivacion(activacion.codigo),
         expiraEn: activacion.fechaExpiracion.toISOString(),
       },
     }
@@ -296,7 +295,6 @@ async function generarEnlaceActivacion(usuario, id) {
     await conexion.commit()
     return {
       codigo: activacion.codigo,
-      enlace: crearEnlaceActivacion(activacion.codigo),
       expiraEn: activacion.fechaExpiracion.toISOString(),
     }
   } catch (error) {
@@ -404,7 +402,7 @@ async function eliminar(usuario, id) {
     )
 
     await conexion.commit()
-    await limpiar(archivosEliminar)
+    await limpiarLotes(archivosEliminar)
     desconectarUsuario(propietario.idUsuario)
     return true
   } catch (error) {
@@ -439,9 +437,11 @@ async function listarArchivos(entidad, conexion = db) {
     [entidad.idPersona, entidad.idInmobiliaria]
   )
   if (!filas.length) throw problema("NO_ENCONTRADO")
-  return { fotoPerfil: filas[0].fotoPerfil || null,
+  return {
+    fotoPerfil: filas[0].fotoPerfil || null,
     urlFotoPerfil: urlFotoPerfil(filas[0].fotoPerfil),
-    documentos: await listarDocumentos(entidad, conexion) }
+    documentos: await listarDocumentos(entidad, conexion)
+  }
 }
 
 async function cargarFoto(entidad, foto) {
@@ -465,14 +465,14 @@ async function cargarFoto(entidad, foto) {
     const resultado = await listarArchivos(entidad, conexion)
     await conexion.commit()
     confirmado = true
-    if (anterior) await limpiar([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
+    if (anterior) await limpiarLotes([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
     return resultado
   } catch (error) {
     if (conexion && !confirmado) await conexion.rollback()
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar([nueva])
+    if (!confirmado) await limpiarLotes([nueva])
   }
 }
 
@@ -498,7 +498,7 @@ async function eliminarFoto(entidad) {
   } finally {
     conexion.release()
   }
-  await limpiar([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
+  await limpiarLotes([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
 }
 
 async function prepararEliminacionArchivos(conexion, entidad) {
@@ -530,7 +530,7 @@ async function listarDocumentos(entidad, conexion = db) {
        AND v.numeroVersion = (SELECT MAX(numeroVersion) FROM versionesDocumentos
          WHERE idDocumento = d.id AND idInmobiliaria = d.idInmobiliaria)
      WHERE d.idPersona = ? AND d.idInmobiliaria <=> ? ORDER BY d.id`,
-    [ entidad.idPersona, entidad.idInmobiliaria ]
+    [entidad.idPersona, entidad.idInmobiliaria]
   )
   return filas
 }
@@ -556,7 +556,7 @@ async function cargarDocumentos(entidad, entradas, idUsuario) {
     await conexion.beginTransaction()
     const [entidades] = await conexion.execute(
       "SELECT id FROM personas WHERE id = ? AND idInmobiliaria <=> ? FOR UPDATE",
-      [ entidad.idPersona, entidad.idInmobiliaria ]
+      [entidad.idPersona, entidad.idInmobiliaria]
     )
     if (!entidades.length) throw problema("NO_ENCONTRADO")
     for (const nuevo of nuevos) {
@@ -569,7 +569,7 @@ async function cargarDocumentos(entidad, entradas, idUsuario) {
          (idInmobiliaria, idDocumento, numeroVersion, nombreArchivo, rutaArchivo, mimeType, tamanioBytes, idUsuarioAutor)
          VALUES (?, ?, 1, ?, ?, ?, ?, ?)`,
         [entidad.idInmobiliaria, documento.insertId, nuevo.nombreOriginal, nuevo.nombre,
-          nuevo.mimeType, nuevo.tamanioBytes, idUsuario]
+        nuevo.mimeType, nuevo.tamanioBytes, idUsuario]
       )
     }
     const resultado = await listarArchivos(entidad, conexion)
@@ -581,7 +581,7 @@ async function cargarDocumentos(entidad, entradas, idUsuario) {
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar(nuevos)
+    if (!confirmado) await limpiarLotes(nuevos)
   }
 }
 
@@ -606,7 +606,7 @@ async function modificarDocumento(entidad, idArchivo, archivo, idUsuario) {
        (idInmobiliaria, idDocumento, numeroVersion, nombreArchivo, rutaArchivo, mimeType, tamanioBytes, idUsuarioAutor)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [entidad.idInmobiliaria, idArchivo, Number(versiones[0].siguiente), nuevo.nombreOriginal,
-        nuevo.nombre, nuevo.mimeType, nuevo.tamanioBytes, idUsuario]
+      nuevo.nombre, nuevo.mimeType, nuevo.tamanioBytes, idUsuario]
     )
     const resultado = await listarArchivos(entidad, conexion)
     await conexion.commit()
@@ -617,7 +617,7 @@ async function modificarDocumento(entidad, idArchivo, archivo, idUsuario) {
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar([nuevo])
+    if (!confirmado) await limpiarLotes([nuevo])
   }
 }
 
@@ -647,7 +647,7 @@ async function eliminarDocumento(entidad, idArchivo) {
   } finally {
     conexion.release()
   }
-  await limpiar(versiones.map((version) => ({ destino: "documentos", nombre: version.rutaArchivo, privado: true })))
+  await limpiarLotes(versiones.map((version) => ({ destino: "documentos", nombre: version.rutaArchivo, privado: true })))
 }
 
-module.exports = { listar, resumen, buscarPorId, crear, generarEnlaceActivacion, actualizar, eliminar, personaDelUsuario , listarArchivos, cargarFoto, eliminarFoto, listarDocumentos, buscarDocumento, cargarDocumentos, modificarDocumento, eliminarDocumento}
+module.exports = { listar, resumen, buscarPorId, crear, generarEnlaceActivacion, actualizar, eliminar, personaDelUsuario, listarArchivos, cargarFoto, eliminarFoto, listarDocumentos, buscarDocumento, cargarDocumentos, modificarDocumento, eliminarDocumento }

@@ -1,9 +1,9 @@
 const db = require("../../db/conexion")
 const { guardarArchivo } = require("../../utils/archivos")
-const { limpiar } = require("../../utils/adjuntos")
+const { limpiarLotes } = require("../../utils/adjuntos")
 const { CARPETA_FOTOS, urlFotoPerfil } = require("../perfil/perfil.service")
 const { problema } = require("../../utils/res")
-const { crearEnlaceActivacion, crearTokenActivacion } = require("../../utils/activacion")
+const { crearTokenActivacion } = require("../../utils/activacion")
 const { SUPERADMIN, ADMIN, AGENTE } = require("../../config/roles")
 const { desconectarUsuario } = require("../../sockets/sockets")
 const { darDeBajaPersonal, archivosABorrar } = require("../../utils/bajaPersonal")
@@ -160,7 +160,6 @@ async function crear(usuario, cuerpo = {}) {
       ...(await buscarPorId({ rol: SUPERADMIN }, agente.insertId)),
       activacion: {
         codigo: activacion.codigo,
-        enlace: crearEnlaceActivacion(activacion.codigo),
         expiraEn: activacion.fechaExpiracion.toISOString(),
       },
     }
@@ -209,7 +208,6 @@ async function generarEnlaceActivacion(usuario, id) {
     await conexion.commit()
     return {
       codigo: activacion.codigo,
-      enlace: crearEnlaceActivacion(activacion.codigo),
       expiraEn: activacion.fechaExpiracion.toISOString(),
     }
   } catch (error) {
@@ -345,7 +343,7 @@ async function eliminar(usuario, id) {
     const archivosEliminar = await prepararEliminacionArchivos(conexion, agente)
     const personaEliminada = await darDeBajaPersonal(conexion, agente)
     await conexion.commit()
-    await limpiar(archivosABorrar(archivosEliminar, personaEliminada))
+    await limpiarLotes(archivosABorrar(archivosEliminar, personaEliminada))
     desconectarUsuario(agente.idUsuario)
     return true
   } catch (error) {
@@ -392,8 +390,10 @@ async function listarArchivos(entidad, conexion = db) {
     [entidad.idPersona, entidad.idInmobiliaria]
   )
   if (!filas.length) throw problema("NO_ENCONTRADO")
-  return { fotoPerfil: filas[0].fotoPerfil || null,
-    urlFotoPerfil: urlFotoPerfil(filas[0].fotoPerfil) }
+  return {
+    fotoPerfil: filas[0].fotoPerfil || null,
+    urlFotoPerfil: urlFotoPerfil(filas[0].fotoPerfil)
+  }
 }
 
 async function cargarFoto(entidad, foto) {
@@ -417,14 +417,14 @@ async function cargarFoto(entidad, foto) {
     const resultado = await listarArchivos(entidad, conexion)
     await conexion.commit()
     confirmado = true
-    if (anterior) await limpiar([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
+    if (anterior) await limpiarLotes([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
     return resultado
   } catch (error) {
     if (conexion && !confirmado) await conexion.rollback()
     throw error
   } finally {
     conexion?.release()
-    if (!confirmado) await limpiar([nueva])
+    if (!confirmado) await limpiarLotes([nueva])
   }
 }
 
@@ -450,7 +450,7 @@ async function eliminarFoto(entidad) {
   } finally {
     conexion.release()
   }
-  await limpiar([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
+  await limpiarLotes([{ destino: CARPETA_FOTOS, nombre: anterior, privado: true }])
 }
 
 async function prepararEliminacionArchivos(conexion, entidad) {
@@ -474,4 +474,4 @@ async function prepararEliminacionArchivos(conexion, entidad) {
   return lista
 }
 
-module.exports = { listar, buscarPorId, crear, generarEnlaceActivacion, actualizar, cambiarRol, eliminar, buscarNombres , listarArchivos, cargarFoto, eliminarFoto}
+module.exports = { listar, buscarPorId, crear, generarEnlaceActivacion, actualizar, cambiarRol, eliminar, buscarNombres, listarArchivos, cargarFoto, eliminarFoto }

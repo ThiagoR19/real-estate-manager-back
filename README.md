@@ -69,7 +69,7 @@ Los módulos cargan `.env` con `dotenv` y leen las variables desde `process.env`
 | `DB_PASS` | Contraseña de MySQL. | valor privado |
 | `DB_NAME` | Base importada desde `db/db.sql`. | `real_estate_manager` |
 | `TOKEN_SECRET` | Firma de JWT de sesión, verificación y visitas. | secreto largo y aleatorio |
-| `FRONT_URL` | Origen del frontend permitido por CORS y base de los enlaces de activación. | `http://localhost:5173` |
+| `FRONT_URL` | Origen del frontend permitido por CORS. | `http://localhost:5173` |
 | `SALT_ROUNDS` | Costo de `bcrypt`; si falta, usa `10`. | `10` |
 | `ACTIVATION_TOKEN_HOURS` | Duración de las invitaciones; si falta, usa `24`. | `24` |
 | `GOOGLE_CLIENT_ID` | ID OAuth web usado para verificar ID tokens de Google. | opcional |
@@ -105,7 +105,7 @@ Estos IDs deben coincidir exactamente con `roles.id` en la base de datos: `confi
 
 Las rutas protegidas pasan por `middlewares/autenticar.js`; cada módulo añade sus controles de rol y alcance. Una cuenta de una inmobiliaria opera con su `idInmobiliaria`. La API no confía en los filtros de navegación del frontend para aplicar permisos.
 
-Tras aprovisionar el primer superadministrador se puede crear una inmobiliaria (`POST /api/inmobiliarias`) y su administrador (`POST /api/admins`). Al dar de alta administradores, agentes, propietarios e inquilinos se exige un DNI de 7 u 8 dígitos y se devuelve `activacion.enlace`. El alta crea una cuenta pendiente; su titular completa el registro desde el enlace.
+Tras aprovisionar el primer superadministrador se puede crear una inmobiliaria (`POST /api/inmobiliarias`) y su administrador (`POST /api/admins`). Al dar de alta administradores, agentes, propietarios e inquilinos se exige un DNI de 7 u 8 dígitos y se devuelve `activacion.codigo`. El frontend usa ese código para armar el enlace de activación. El alta crea una cuenta pendiente; su titular completa el registro desde el enlace.
 
 ## Activación y autenticación
 

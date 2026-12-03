@@ -1,7 +1,7 @@
 const service = require("./inmobiliarias.service")
 const { exito, fallo } = require("../../utils/res")
 const archivos = require("../../utils/archivos")
-const { limpiar } = require("../../utils/adjuntos")
+const { limpiarLotes } = require("../../utils/adjuntos")
 
 const { crearInmobiliariaSchema, editarInmobiliariaSchema, cambiarNombreSchema, idInmobiliariaSchema, inmobiliariasQuerySchema } = require("./inmobiliarias.schema")
 
@@ -84,7 +84,7 @@ async function editar(req, res, next) {
         guardado = await archivos.guardarArchivo(archivo, service.CARPETAS_IMAGENES[columna], ["imagen"], { privado: false })
       } catch (error) {
         if (!error.codigo) throw error
-        await limpiar(comoArchivos(subidas))
+        await limpiarLotes(comoArchivos(subidas))
         return fallo(res, error.codigo, { mensaje: `No se pudo guardar la imagen de ${campo}` })
       }
       subidas.push({ columna, nombre: guardado.nombre })
@@ -93,7 +93,7 @@ async function editar(req, res, next) {
 
     const cambio = await service.actualizar(id, datos)
     if (!cambio) {
-      await limpiar(comoArchivos(subidas))
+      await limpiarLotes(comoArchivos(subidas))
       return fallo(res, "NO_ENCONTRADO", { mensaje: "La inmobiliaria no existe" })
     }
 
@@ -101,11 +101,11 @@ async function editar(req, res, next) {
       .filter(({ columna }) => cambio.imagenesAnteriores[columna])
       .map(({ columna }) => ({ columna, nombre: cambio.imagenesAnteriores[columna] }))
     subidas = []
-    await limpiar(comoArchivos(reemplazadas))
+    await limpiarLotes(comoArchivos(reemplazadas))
     return exito(res, cambio.inmobiliaria)
   }
   catch (error) {
-    await limpiar(comoArchivos(subidas))
+    await limpiarLotes(comoArchivos(subidas))
     if (error.code === "ER_DUP_ENTRY") {
       return fallo(res, "CONFLICTO", { mensaje: "Ese dominio ya está en uso" })
     }

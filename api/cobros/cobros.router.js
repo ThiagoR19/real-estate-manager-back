@@ -6,9 +6,9 @@ const controller = require("./cobros.controller")
 
 const todos = permitir(ADMIN, AGENTE, PROPIETARIO)
 const personal = permitir(ADMIN, AGENTE)
+
 const recibirComprobante = recibirArchivos("comprobante", { megabytes: 5 })
 
-// Estas rutas GET deben ir antes de /:id.
 router.get("/propietarios", personal, controller.listarPropietarios)
 router.get("/preparar", personal, controller.preparar)
 
