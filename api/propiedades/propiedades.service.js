@@ -140,6 +140,7 @@ async function buscarPorId(usuario, id) {
   if (!filas.length) return null
 
   const [propiedad] = await incluirImagenes(filas)
+
   const [[propietarios], [servicios]] = await Promise.all([
     db.execute(`SELECT pr.id FROM propiedadesPersonas pp
       INNER JOIN tiposParticipacion tp ON tp.id = pp.idTipoParticipacion AND tp.nombre = 'Propietario'
@@ -159,8 +160,10 @@ async function buscarPorId(usuario, id) {
 }
 
 async function guardarRelaciones(conexion, idInmobiliaria, idPropiedad, cuerpo) {
+
   if (Object.hasOwn(cuerpo, "idPropietario")) {
     let idPersona = null
+
     if (cuerpo.idPropietario) {
       const [[propietario]] = await conexion.execute(
         "SELECT idPersona FROM propietarios WHERE id = ? AND idInmobiliaria = ?",
@@ -168,13 +171,16 @@ async function guardarRelaciones(conexion, idInmobiliaria, idPropiedad, cuerpo) 
       if (!propietario) throw new Error("El propietario no pertenece a la inmobiliaria")
       idPersona = propietario.idPersona
     }
+
     const [actuales] = await conexion.execute(`SELECT pp.id, pp.idPersona FROM propiedadesPersonas pp
       INNER JOIN tiposParticipacion tp ON tp.id = pp.idTipoParticipacion AND tp.nombre = 'Propietario'
       WHERE pp.idPropiedad = ? AND pp.idInmobiliaria = ? ORDER BY pp.id FOR UPDATE`, [idPropiedad, idInmobiliaria])
+
     if (actuales[0]?.idPersona !== idPersona && actuales[0]) {
       await conexion.execute("DELETE FROM propiedadesPersonas WHERE id = ? AND idInmobiliaria = ?",
         [actuales[0].id, idInmobiliaria])
     }
+
     if (idPersona && !actuales.some((actual) => actual.idPersona === idPersona)) {
       await conexion.execute(`INSERT INTO propiedadesPersonas
         (idInmobiliaria, idPropiedad, idPersona, idTipoParticipacion)
@@ -182,6 +188,7 @@ async function guardarRelaciones(conexion, idInmobiliaria, idPropiedad, cuerpo) 
         [idInmobiliaria, idPropiedad, idPersona])
     }
   }
+  
   if (Object.hasOwn(cuerpo, "servicios")) {
     const ids = cuerpo.servicios || []
     if (ids.length) {
@@ -237,7 +244,7 @@ async function crear(usuario, cuerpo = {}) {
     await conexion.beginTransaction()
 
     const datosContrato = normalizarDatosContrato(cuerpo.datosContrato)
-    
+
     const idEstadoComercial = datosContrato ? await estadoDeContrato(conexion, datosContrato) : cuerpo.idEstadoComercial
     const operacion = await operacionDeEstado(conexion, idEstadoComercial) ?? "Venta"
 
